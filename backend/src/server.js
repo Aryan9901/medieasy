@@ -17,8 +17,20 @@ const PORT = process.env.PORT || 5001;
 app.use(helmet());
 
 // CORS configuration
+// In development, allow any localhost port (Vite may pick 5173, 5174, etc.)
+// In production, restrict to FRONTEND_URL exactly.
+const allowedOrigin = (origin, callback) => {
+  if (!origin) return callback(null, true); // non-browser requests (curl, mobile)
+  if (process.env.NODE_ENV !== 'production') {
+    if (/^http:\/\/localhost:\d+$/.test(origin)) return callback(null, true);
+  }
+  const allowed = process.env.FRONTEND_URL || 'http://localhost:5173';
+  if (origin === allowed) return callback(null, true);
+  callback(new Error(`CORS: origin ${origin} not allowed`));
+};
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  origin: allowedOrigin,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
