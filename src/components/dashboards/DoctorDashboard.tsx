@@ -22,12 +22,15 @@ import { formatDate, formatTime } from "../../lib/utils";
 import { Consultation } from "../../types";
 import { appointmentsAPI } from "../../lib/supabase";
 import toast from "react-hot-toast";
+import Modal from "../ui/Modal";
+import VideoCall from "../doctors/VideoCall";
 
 const DoctorDashboard: React.FC = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("overview");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [activeCall, setActiveCall] = useState<{ meetingLink: string; patientName: string } | null>(null);
   const [appointments, setAppointments] = useState<Consultation[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(false);
   const [appointmentsError, setAppointmentsError] = useState<string | null>(
@@ -304,7 +307,10 @@ const DoctorDashboard: React.FC = () => {
                       <Button
                         size="sm"
                         onClick={() =>
-                          window.open(appointment.meeting_link, "_blank")
+                          setActiveCall({
+                            meetingLink: appointment.meeting_link!,
+                            patientName: appointment.customer_name || appointment.patient || "Patient",
+                          })
                         }
                       >
                         <ExternalLink size={14} className="mr-1" />
@@ -497,7 +503,10 @@ const DoctorDashboard: React.FC = () => {
                       <Button
                         size="sm"
                         onClick={() =>
-                          window.open(appointment.meeting_link, "_blank")
+                          setActiveCall({
+                            meetingLink: appointment.meeting_link!,
+                            patientName: appointment.customer_name || appointment.patient || "Patient",
+                          })
                         }
                       >
                         <ExternalLink size={14} className="mr-1" />
@@ -608,6 +617,22 @@ const DoctorDashboard: React.FC = () => {
 
   return (
     <div className="max-w-7xl mx-auto p-6">
+      {/* Video Call Modal */}
+      {activeCall && (
+        <Modal
+          isOpen={!!activeCall}
+          onClose={() => setActiveCall(null)}
+          title={`Video Call — ${activeCall.patientName}`}
+          size="xl"
+        >
+          <VideoCall
+            meetingLink={activeCall.meetingLink}
+            displayName={user?.name || "Doctor"}
+            onEndCall={() => setActiveCall(null)}
+          />
+        </Modal>
+      )}
+
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900 mb-2">
