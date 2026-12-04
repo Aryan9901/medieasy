@@ -65,18 +65,15 @@ const CustomerDashboard: React.FC = () => {
     setLoadingDoctors(true);
     try {
       const response = await doctorsAPI.getAll();
-      // Backend returns { data: { data: [...] } }, so we need to access data.data
-      if (response.data?.data) {
-        setAvailableDoctors(response.data.data);
-      } else if (Array.isArray(response.data)) {
-        // Fallback in case response structure is different
-        setAvailableDoctors(response.data);
-      } else {
+      if (response.error) {
+        console.error("Error fetching doctors:", response.error);
         setAvailableDoctors([]);
+      } else {
+        setAvailableDoctors(Array.isArray(response.data) ? response.data : []);
       }
     } catch (error) {
       console.error("Error fetching doctors:", error);
-      alert("Failed to load doctors. Please refresh the page.");
+      setAvailableDoctors([]);
     } finally {
       setLoadingDoctors(false);
     }
@@ -85,18 +82,15 @@ const CustomerDashboard: React.FC = () => {
   const fetchAppointments = async () => {
     try {
       const response = await appointmentsAPI.getAll();
-      console.log(response);
-
-      if (response.data?.data) {
-        setAppointments(response.data.data);
-      } else if (Array.isArray(response.data)) {
-        setAppointments(response.data);
-      } else {
+      if (response.error) {
+        console.error("Error fetching appointments:", response.error);
         setAppointments([]);
+      } else {
+        setAppointments(Array.isArray(response.data) ? response.data : []);
       }
     } catch (error) {
       console.error("Error fetching appointments:", error);
-      // Don't show alert for initial load failure
+      setAppointments([]);
     }
   };
 
@@ -173,7 +167,7 @@ const CustomerDashboard: React.FC = () => {
 
       // Add the new appointment to local state
       const newAppointment: Consultation = {
-        ...response.data.data,
+        ...(response.data as any),
         doctor: appointmentForm.doctorName,
       };
 
@@ -187,8 +181,9 @@ const CustomerDashboard: React.FC = () => {
         symptoms: "",
       });
 
+      const meetingLink = (response.data as any)?.meeting_link;
       alert(
-        `Appointment booked successfully with ${appointmentForm.doctorName}!\nMeeting Link: ${response?.data?.data?.meeting_link}`
+        `Appointment booked successfully with ${appointmentForm.doctorName}!\nMeeting Link: ${meetingLink}`
       );
     } catch (error) {
       console.error("Error booking appointment:", error);
@@ -345,8 +340,8 @@ const CustomerDashboard: React.FC = () => {
                     </div>
                     <div>
                       <p className="font-medium text-gray-900">
-                        {appointment.doctor
-                          ? `Consultation with ${appointment.doctor}`
+                        {appointment.doctor_name || appointment.doctor
+                          ? `Consultation with ${appointment.doctor_name || appointment.doctor}`
                           : "Video Consultation"}
                       </p>
                       <p className="text-sm text-gray-600">
@@ -541,8 +536,8 @@ const CustomerDashboard: React.FC = () => {
                     </div>
                     <div>
                       <p className="font-medium text-gray-900">
-                        {appointment.doctor
-                          ? `Consultation with ${appointment.doctor}`
+                        {appointment.doctor_name || appointment.doctor
+                          ? `Consultation with ${appointment.doctor_name || appointment.doctor}`
                           : "Video Consultation with Doctor"}
                       </p>
                       <p className="text-sm text-gray-600">

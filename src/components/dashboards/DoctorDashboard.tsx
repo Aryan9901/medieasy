@@ -21,11 +21,13 @@ import Button from "../ui/Button";
 import { formatDate, formatTime } from "../../lib/utils";
 import { Consultation } from "../../types";
 import { appointmentsAPI } from "../../lib/supabase";
+import toast from "react-hot-toast";
 
 const DoctorDashboard: React.FC = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("overview");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [appointments, setAppointments] = useState<Consultation[]>([]);
   const [loadingAppointments, setLoadingAppointments] = useState(false);
   const [appointmentsError, setAppointmentsError] = useState<string | null>(
@@ -48,11 +50,7 @@ const DoctorDashboard: React.FC = () => {
         setAppointmentsError(response.error);
         console.error("Error fetching appointments:", response.error);
       } else if (response.data) {
-        // Handle nested data structure - backend returns { data: [...] }
-        console.log("Response data:", response.data);
-        const appointmentsData = Array.isArray(response.data?.data)
-          ? response.data?.data
-          : [];
+        const appointmentsData = Array.isArray(response.data) ? response.data : [];
         setAppointments(appointmentsData);
       } else {
         setAppointments([]);
@@ -82,6 +80,25 @@ const DoctorDashboard: React.FC = () => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleUpdateStatus = async (id: string, status: string) => {
+    setUpdatingId(id);
+    try {
+      const response = await appointmentsAPI.update(id, { status });
+      if (response.error) {
+        toast.error(`Failed to update: ${response.error}`);
+      } else {
+        setAppointments((prev) =>
+          prev.map((apt) => (apt.id === id ? { ...apt, status: status as any } : apt))
+        );
+        toast.success(`Appointment marked as ${status}`);
+      }
+    } catch {
+      toast.error("Failed to update appointment");
+    } finally {
+      setUpdatingId(null);
+    }
   };
 
   // Calculate completed consultations
@@ -283,7 +300,7 @@ const DoctorDashboard: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex space-x-2">
+                    <div className="flex space-x-2 flex-wrap gap-1">
                       <Button
                         size="sm"
                         onClick={() =>
@@ -307,6 +324,16 @@ const DoctorDashboard: React.FC = () => {
                           ? "Copied!"
                           : "Copy Link"}
                       </Button>
+                      {appointment.status !== "completed" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={updatingId === appointment.id}
+                          onClick={() => handleUpdateStatus(appointment.id, "completed")}
+                        >
+                          ✓ Complete
+                        </Button>
+                      )}
                     </div>
                   </>
                 )}
@@ -466,7 +493,7 @@ const DoctorDashboard: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex space-x-2">
+                    <div className="flex space-x-2 flex-wrap gap-1">
                       <Button
                         size="sm"
                         onClick={() =>
@@ -490,9 +517,26 @@ const DoctorDashboard: React.FC = () => {
                           ? "Copied!"
                           : "Copy Link"}
                       </Button>
-                      <Button size="sm" variant="ghost">
-                        Reschedule
-                      </Button>
+                      {appointment.status !== "completed" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={updatingId === appointment.id}
+                          onClick={() => handleUpdateStatus(appointment.id, "completed")}
+                        >
+                          ✓ Complete
+                        </Button>
+                      )}
+                      {appointment.status === "scheduled" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={updatingId === appointment.id}
+                          onClick={() => handleUpdateStatus(appointment.id, "ongoing")}
+                        >
+                          ▶ Start
+                        </Button>
+                      )}
                     </div>
                   </>
                 )}

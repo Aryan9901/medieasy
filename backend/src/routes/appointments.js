@@ -19,7 +19,7 @@ function generateMeetingId() {
  * Create Jitsi meeting link
  */
 function createJitsiLink(meetingId) {
-  return `https://meet.jit.si/${meetingId}`;
+  return `https://meet.jit.si/${meetingId}#config.prejoinPageEnabled=false&config.requireDisplayName=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false`;
 }
 
 /**

@@ -67,8 +67,6 @@ class ApiClient {
       ...options,
     };
 
-    console.log(config);
-
     try {
       const response = await fetch(url, config);
 
@@ -101,6 +99,13 @@ class ApiClient {
   async put<T>(endpoint: string, data?: any): Promise<ApiResponse<T>> {
     return this.request<T>(endpoint, {
       method: "PUT",
+      body: data ? JSON.stringify(data) : undefined,
+    });
+  }
+
+  async patch<T>(endpoint: string, data?: any): Promise<ApiResponse<T>> {
+    return this.request<T>(endpoint, {
+      method: "PATCH",
       body: data ? JSON.stringify(data) : undefined,
     });
   }
@@ -182,7 +187,7 @@ export const appointmentsAPI = {
   },
 
   update: async (id: string, data: { status?: string; notes?: string }) => {
-    return apiClient.put(`/appointments/${id}`, data);
+    return apiClient.patch(`/appointments/${id}`, data);
   },
 
   cancel: async (id: string) => {
