@@ -1,0 +1,27 @@
+# Environment & secrets
+.env
+*.json.bak
+
+# Google / GCP service account credentials — never commit these
+*-gemini.json
+*-service-account.json
+*-credentials.json
+service-account*.json
+gcp-*.json
+
+# macOS
+.DS_Store
+
+# SQLite database files
+*.sqlite
+*.sqlite3
+*.db
+
+# Build output
+dist/
+node_modules/
+
+# Python cache
+__pycache__/
+*.pyc
+
