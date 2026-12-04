@@ -90,6 +90,14 @@ app.use((error, req, res, next) => {
   });
 });
 
+// Catch anything that escapes route try/catches — log it but keep the process alive
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught exception:', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection:', reason);
+});
+
 // Graceful shutdown — SQLite has no pool.end(), just exit
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully');
