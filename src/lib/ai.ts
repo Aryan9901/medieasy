@@ -142,7 +142,8 @@ export async function analyzeSymptoms(
   gender: string
 ): Promise<SymptomAnalysis | null> {
   try {
-    const response = await fetch("http://localhost:5000/api/getDiagnosis", {
+    const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5001/api";
+    const response = await fetch(`${apiUrl}/getDiagnosis`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
