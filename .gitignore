@@ -1,27 +1,74 @@
-# Environment & secrets
+# ─── Secrets & credentials ────────────────────────────────────────────────────
 .env
-*.json.bak
+.env.*
+!.env.example
 
-# Google / GCP service account credentials — never commit these
+# Google / GCP service account key files — never commit these
 *-gemini.json
 *-service-account.json
 *-credentials.json
 service-account*.json
 gcp-*.json
 
-# macOS
-.DS_Store
+# ─── Dependencies ─────────────────────────────────────────────────────────────
+node_modules/
+# Keep lock files (package-lock.json, pnpm-lock.yaml) — they should be committed
 
-# SQLite database files
+# ─── Build output ─────────────────────────────────────────────────────────────
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# ─── Database ─────────────────────────────────────────────────────────────────
 *.sqlite
 *.sqlite3
 *.db
+# Uploaded files directory (if multer is configured)
+backend/uploads/
 
-# Build output
-dist/
-node_modules/
+# ─── Logs ─────────────────────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+logs/
 
-# Python cache
+# ─── Runtime & process ────────────────────────────────────────────────────────
+pids/
+*.pid
+*.seed
+
+# ─── Python ───────────────────────────────────────────────────────────────────
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
 
+# ─── OS artefacts ─────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ─── Editor & IDE ─────────────────────────────────────────────────────────────
+# VS Code — keep .vscode/settings.json (team shared), ignore personal overrides
+.vscode/launch.json
+.vscode/*.code-snippets
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# ─── Testing ──────────────────────────────────────────────────────────────────
+coverage/
+.nyc_output/
+
+# ─── Misc ─────────────────────────────────────────────────────────────────────
+*.json.bak
+.tmp/
+tmp/
