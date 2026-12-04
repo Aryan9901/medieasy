@@ -91,7 +91,12 @@ app.use((error, req, res, next) => {
 });
 
 // Catch anything that escapes route try/catches — log it but keep the process alive
+// EADDRINUSE means the server never bound — let it crash so nodemon can report it clearly
 process.on('uncaughtException', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`Port ${PORT} is already in use. Run: lsof -ti :${PORT} | xargs kill -9`);
+    process.exit(1);
+  }
   console.error('Uncaught exception:', err);
 });
 process.on('unhandledRejection', (reason) => {
