@@ -101,6 +101,50 @@ else
   echo "  ✗ Failed (HTTP $HTTP):"; head -10 /tmp/dev-protection.json
 fi
 
+# ── Branch naming ruleset: blocks creation of non-conforming branches ──────
+# Works on the free tier for public repos. Catches branches created from the
+# GitHub web UI too, which local hooks cannot.
+# Logic: include ALL branches, EXCLUDE the allowed prefixes + main + dev,
+# then "Restrict creations" — anything left (badly named) cannot be created.
+echo ""
+echo "→ Creating branch naming ruleset (blocks bad branch names, including via web UI)..."
+HTTP=$(curl -s -o /tmp/ruleset.json -w "%{http_code}" -X POST \
+  -H "$AUTH" \
+  -H "Accept: application/vnd.github+json" \
+  "$API/rulesets" \
+  -d '{
+    "name": "branch-naming-convention",
+    "target": "branch",
+    "enforcement": "active",
+    "conditions": {
+      "ref_name": {
+        "include": ["refs/heads/**"],
+        "exclude": [
+          "refs/heads/main",
+          "refs/heads/dev",
+          "refs/heads/feature/**",
+          "refs/heads/fix/**",
+          "refs/heads/hotfix/**",
+          "refs/heads/chore/**",
+          "refs/heads/docs/**",
+          "refs/heads/test/**",
+          "refs/heads/release/**"
+        ]
+      }
+    },
+    "rules": [
+      { "type": "creation" }
+    ]
+  }')
+if [ "$HTTP" = "201" ] || [ "$HTTP" = "200" ]; then
+  echo "  ✓ Branch naming ruleset active"
+  echo "    Creating 'mybranch' or 'Test-Branch' (even from the GitHub web UI)"
+  echo "    is now rejected server-side."
+else
+  echo "  ✗ Failed (HTTP $HTTP):"; head -10 /tmp/ruleset.json
+  echo "  (If it already exists, delete the old one in Settings → Rules first)"
+fi
+
 echo ""
 echo "═══════════════════════════════════════════════════════════════"
 echo " Enforcement layers (all server-side on GitHub):"
