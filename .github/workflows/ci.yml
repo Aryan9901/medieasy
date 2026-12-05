@@ -1,5 +1,9 @@
 name: CI
 
+# Informational only — these checks DO NOT block PRs or pushes (branch
+# protection is intentionally not used; enforcement is via local git hooks).
+# They give a green/red signal on every PR: naming, commit format, build.
+
 on:
   push:
     branches-ignore: [main, dev]

@@ -2,17 +2,17 @@
 
 ## Branch model
 
-Protected-branch trunk-based development:
+Trunk-based development. `main` and `dev` are protected **locally** (via the pre-push hook) — no direct commits:
 
 ```
-main     ← production. Protected: 2 approvals, no direct push, no force push, no delete.
-  └── dev  ← integration. Protected: 1 approval, no direct push, no force push, no delete.
+main     ← production. Receives PRs from dev (releases) and hotfix/** only.
+  └── dev  ← integration. Receives PRs from short-lived branches.
         └── feature/**, fix/**, hotfix/**, chore/**, docs/**, test/**, release/**
 ```
 
-- `main` receives changes **only via PR from `dev`** (releases) or `hotfix/**` (urgent production fixes).
-- `dev` receives changes **only via PR from a short-lived branch**.
-- **No direct commits on `main` or `dev`. Ever.** Both are protected on GitHub and locally by the pre-push hook.
+- `main` receives changes via PR from `dev` (releases) or `hotfix/**` (urgent fixes).
+- `dev` receives changes via PR from a short-lived branch.
+- **No direct commits on `main` or `dev`.** Enforced by the pre-push hook on every clone.
 
 ## Branch naming convention
 
@@ -74,11 +74,11 @@ git push -u origin feature/health-records-page
 # 5. Open a PR: feature/health-records-page → dev
 #    Fill in what changed and why. Link any issue.
 
-# 6. Review: address comments, get 1 approval
+# 6. Self-review the diff, address anything you missed
 
 # 7. Squash-merge into dev, delete the branch
 
-# 8. Releases: PR dev → main, requires 2 approvals
+# 8. Releases: PR dev → main
 ```
 
 ### Hotfix path (urgent production issue)
@@ -87,7 +87,7 @@ git push -u origin feature/health-records-page
 git checkout main && git pull
 git checkout -b hotfix/critical-bug
 # fix, test, push
-# PR hotfix/critical-bug → main (2 approvals) AND → dev (keep them in sync)
+# PR hotfix/critical-bug → main AND → dev (keep them in sync)
 ```
 
 ## Pull request checklist
@@ -106,21 +106,28 @@ Before requesting review:
 
 ## Review standards
 
-- **dev PRs:** 1 approval, reviewer should have run the app locally.
-- **main PRs (releases):** 2 approvals — one from someone who knows the changed area, one broader review.
-- PRs touching `schema.sql` or auth/security always get a second look regardless of target.
-- Stale reviews are dismissed when new commits are pushed (`dismiss_stale_reviews` is on).
-- Last push requires re-approval before merge (`require_last_push_approval` is on for main).
+- **dev PRs:** self-review the diff before merging; a teammate review is welcome when available.
+- **main PRs (releases):** review the full diff since the last release before merging.
+- PRs touching `schema.sql` or auth/security get a careful second look regardless of target.
 
-## Setting up protection on a new clone / after a fresh repo
+## Enforcement model — local hooks only
 
-The GitHub-side rules (approvals, no direct push) are applied by:
+GitHub-side branch protection is intentionally **not** used. All rules are enforced by local git hooks, installed per clone:
 
 ```bash
-GITHUB_TOKEN=ghp_xxx ./scripts/setup-branch-protection.sh
+./scripts/install-hooks.sh
 ```
 
-Run once per repository. The local hooks are installed by `./scripts/install-hooks.sh` (run once per clone).
+What the hooks enforce:
+
+| Hook | Rule |
+|---|---|
+| `pre-push` | Blocks direct pushes to `main` and `dev`; rejects branch names outside the seven prefixes |
+| `commit-msg` | Rejects messages that don't follow Conventional Commits |
+
+Because enforcement is local, discipline matters: never push with `--no-verify` to `main` or `dev`. The CI workflow (`.github/workflows/ci.yml`) still runs the same three checks on every PR — as informational signals only, they do not block merging.
+
+When the team grows and you want server-side enforcement, re-add branch protection in Settings → Branches (2 approvals on `main`, 1 on `dev`) and mark the CI checks required.
 
 ## Bypass policy
 
