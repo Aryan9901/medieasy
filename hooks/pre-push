@@ -1,0 +1,49 @@
+#!/bin/bash
+# Pre-push hook — enforces branch naming conventions and blocks direct pushes to main/dev.
+# To bypass in an emergency: git push --no-verify (requires explicit intent)
+
+BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null)
+REMOTE=$1
+
+RED='\033[0;31m'
+YELLOW='\033[1;33m'
+GREEN='\033[0;32m'
+NC='\033[0m'
+
+# ── 1. Block direct pushes to protected branches ───────────────────────────
+if [[ "$BRANCH" == "main" || "$BRANCH" == "dev" ]]; then
+  echo -e "${RED}✗ Direct push to '${BRANCH}' is not allowed.${NC}"
+  echo -e "${YELLOW}  Open a Pull Request from your feature/fix branch instead.${NC}"
+  echo ""
+  echo -e "  main ← PR from dev  (releases only)"
+  echo -e "  dev  ← PR from feature/*, fix/*, chore/*, hotfix/*, test/*, docs/*"
+  exit 1
+fi
+
+# ── 2. Enforce branch naming convention ────────────────────────────────────
+VALID_PATTERN="^(feature|fix|hotfix|chore|docs|test|release)\/[a-z0-9][a-z0-9._-]*$"
+
+if ! [[ "$BRANCH" =~ $VALID_PATTERN ]]; then
+  echo -e "${RED}✗ Branch name '${BRANCH}' does not follow the naming convention.${NC}"
+  echo ""
+  echo -e "${YELLOW}  Allowed prefixes and examples:${NC}"
+  echo -e "    feature/  → feature/appointment-cancellation"
+  echo -e "    fix/      → fix/doctor-dashboard-data"
+  echo -e "    hotfix/   → hotfix/cors-prod-crash"
+  echo -e "    chore/    → chore/update-dependencies"
+  echo -e "    docs/     → docs/api-reference-update"
+  echo -e "    test/     → test/auth-integration"
+  echo -e "    release/  → release/v1.2.0"
+  echo ""
+  echo -e "  Rules:"
+  echo -e "    - Lowercase letters, numbers, hyphens, dots, underscores only"
+  echo -e "    - Must start with a letter or number after the slash"
+  echo -e "    - No spaces, no uppercase"
+  echo ""
+  echo -e "  Rename your branch:"
+  echo -e "${GREEN}    git branch -m ${BRANCH} feature/your-description${NC}"
+  exit 1
+fi
+
+echo -e "${GREEN}✓ Branch '${BRANCH}' — OK${NC}"
+exit 0
