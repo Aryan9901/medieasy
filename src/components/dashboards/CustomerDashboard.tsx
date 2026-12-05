@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";import {
+import { useNavigate } from "react-router-dom";
+import {
   Calendar,
   FileText,
   Heart,
@@ -20,7 +21,6 @@ import { useAuth } from "../../contexts/AuthContext";
 import Card from "../ui/Card";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
-import VideoCall from "../doctors/VideoCall";
 import Input from "../ui/Input";
 import {
   generateMeetingId,
@@ -43,7 +43,6 @@ const CustomerDashboard: React.FC = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("overview");
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
-  const [activeCall, setActiveCall] = useState<{ meetingLink: string; doctorName: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [availableDoctors, setAvailableDoctors] = useState<any[]>([]);
   const [loadingDoctors, setLoadingDoctors] = useState(false);
@@ -399,10 +398,7 @@ const CustomerDashboard: React.FC = () => {
                       <Button
                         size="sm"
                         onClick={() =>
-                          setActiveCall({
-                            meetingLink: appointment.meeting_link!,
-                            doctorName: appointment.doctor_name || appointment.doctor || "Doctor",
-                          })
+                          window.open(appointment.meeting_link, "_blank")
                         }
                       >
                         <ExternalLink size={14} className="mr-1" />
@@ -600,10 +596,7 @@ const CustomerDashboard: React.FC = () => {
                       <Button
                         size="sm"
                         onClick={() =>
-                          setActiveCall({
-                            meetingLink: appointment.meeting_link!,
-                            doctorName: appointment.doctor_name || appointment.doctor || "Doctor",
-                          })
+                          window.open(appointment.meeting_link, "_blank")
                         }
                       >
                         <ExternalLink size={14} className="mr-1" />
@@ -779,23 +772,6 @@ const CustomerDashboard: React.FC = () => {
           </div>
         </div>
       </Modal>
-
-      {/* Video Call Modal */}
-      {activeCall && (
-        <Modal
-          isOpen={!!activeCall}
-          onClose={() => setActiveCall(null)}
-          title={`Video Call — ${activeCall.doctorName}`}
-          size="xl"
-        >
-          <VideoCall
-            meetingLink={activeCall.meetingLink}
-            displayName={user?.name || "Patient"}
-            doctorName={activeCall.doctorName}
-            onEndCall={() => setActiveCall(null)}
-          />
-        </Modal>
-      )}
 
       {/* Header */}
       <div className="mb-8">
