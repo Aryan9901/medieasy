@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches-ignore: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+jobs:
+  branch-name-check:
+    name: Branch Name Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate branch naming convention
+        run: |
+          # For pull_request events use the head branch; for push use the ref name
+          BRANCH="${{ github.head_ref || github.ref_name }}"
+
+          echo "Validating branch: ${BRANCH}"
+
+          VALID_PATTERN='^(feature|fix|hotfix|chore|docs|test|release)/[a-z0-9][a-z0-9._-]*$'
+
+          if ! echo "${BRANCH}" | grep -qE "${VALID_PATTERN}"; then
+            echo "::error::Branch '${BRANCH}' violates the naming convention."
+            echo ""
+            echo "Allowed prefixes:"
+            echo "  feature/  → feature/appointment-cancellation"
+            echo "  fix/       → fix/doctor-dashboard-data"
+            echo "  hotfix/    → hotfix/cors-prod-crash"
+            echo "  chore/     → chore/update-dependencies"
+            echo "  docs/      → docs/api-reference-update"
+            echo "  test/      → test/auth-integration"
+            echo "  release/   → release/v1.2.0"
+            echo ""
+            echo "Rules: lowercase, numbers, hyphens, dots, underscores. No spaces, no uppercase."
+            echo "Rename with: git branch -m ${BRANCH} feature/your-description"
+            exit 1
+          fi
+
+          echo "✓ Branch name OK"
+
+  commit-message-check:
+    name: Commit Message Check
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Validate Conventional Commits
+        run: |
+          # Get all commit messages in the PR
+          curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            "https://api.github.com/repos/${{ github.repository }}/commits?sha=${{ github.event.pull_request.head.sha }}&per_page=100" \
+            > commits.json
+
+          VALID_TYPES="feat|fix|docs|style|refactor|perf|test|chore|revert|ci|build"
+          PATTERN="^(${VALID_TYPES})(\([a-z0-9._-]+\))?: .{1,100}$"
+
+          python3 - <<'EOF'
+          import json, re, sys
+
+          pattern = re.compile(r"^(feat|fix|docs|style|refactor|perf|test|chore|revert|ci|build)(\([a-z0-9._-]+\))?: .{1,100}$")
+
+          with open("commits.json") as f:
+              commits = json.load(f)
+
+          failed = False
+          for c in commits:
+              msg_first_line = c["commit"]["message"].split("\n")[0]
+              if msg_first_line.startswith(("Merge", "fixup!", "squash!")):
+                  continue
+              if not pattern.match(msg_first_line):
+                  print(f"::error::Commit message does not follow Conventional Commits: '{msg_first_line}'")
+                  print("Required format: <type>(<scope>): <short description>")
+                  print("Valid types: feat, fix, docs, style, refactor, perf, test, chore, revert, ci, build")
+                  failed = True
+
+          sys.exit(1 if failed else 0)
+          EOF
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+          cache: npm
+
+      - name: Build frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Verify backend syntax
+        run: |
+          cd backend
+          npm ci
+          find src -name "*.js" -exec node --check {} \;

@@ -28,8 +28,18 @@ WHO=$(curl -s -H "$AUTH" https://api.github.com/user | python3 -c "import sys,js
 echo "  Authenticated as: $WHO"
 echo ""
 
+# CI check contexts (job names from .github/workflows/ci.yml)
+CHECKS='{
+  "strict": true,
+  "contexts": [
+    "Branch Name Check",
+    "Commit Message Check",
+    "Build"
+  ]
+}'
+
 # ── main: strictest — releases only ────────────────────────────────────────
-echo "→ Protecting main (release branch, 2 approvals)..."
+echo "→ Protecting main (release branch, 2 approvals + CI must pass)..."
 HTTP=$(curl -s -o /tmp/main-protection.json -w "%{http_code}" -X PUT \
   -H "$AUTH" \
   -H "Accept: application/vnd.github+json" \
@@ -37,7 +47,11 @@ HTTP=$(curl -s -o /tmp/main-protection.json -w "%{http_code}" -X PUT \
   -d '{
     "required_status_checks": {
       "strict": true,
-      "contexts": []
+      "contexts": [
+        "Branch Name Check",
+        "Commit Message Check",
+        "Build"
+      ]
     },
     "enforce_admins": true,
     "required_pull_request_reviews": {
@@ -50,14 +64,14 @@ HTTP=$(curl -s -o /tmp/main-protection.json -w "%{http_code}" -X PUT \
     "allow_deletions": false
   }')
 if [ "$HTTP" = "200" ]; then
-  echo "  ✓ main protected (2 approvals, no force push, no delete, admins included)"
+  echo "  ✓ main protected"
 else
-  echo "  ✗ Failed (HTTP $HTTP):"; cat /tmp/main-protection.json | head -10
+  echo "  ✗ Failed (HTTP $HTTP):"; head -10 /tmp/main-protection.json
 fi
 
 # ── dev: integration branch ───────────────────────────────────────────────
 echo ""
-echo "→ Protecting dev (integration branch, 1 approval)..."
+echo "→ Protecting dev (integration branch, 1 approval + CI must pass)..."
 HTTP=$(curl -s -o /tmp/dev-protection.json -w "%{http_code}" -X PUT \
   -H "$AUTH" \
   -H "Accept: application/vnd.github+json" \
@@ -65,7 +79,11 @@ HTTP=$(curl -s -o /tmp/dev-protection.json -w "%{http_code}" -X PUT \
   -d '{
     "required_status_checks": {
       "strict": true,
-      "contexts": []
+      "contexts": [
+        "Branch Name Check",
+        "Commit Message Check",
+        "Build"
+      ]
     },
     "enforce_admins": true,
     "required_pull_request_reviews": {
@@ -78,20 +96,24 @@ HTTP=$(curl -s -o /tmp/dev-protection.json -w "%{http_code}" -X PUT \
     "allow_deletions": false
   }')
 if [ "$HTTP" = "200" ]; then
-  echo "  ✓ dev protected (1 approval, no force push, no delete, admins included)"
+  echo "  ✓ dev protected"
 else
-  echo "  ✗ Failed (HTTP $HTTP):"; cat /tmp/dev-protection.json | head -10
+  echo "  ✗ Failed (HTTP $HTTP):"; head -10 /tmp/dev-protection.json
 fi
 
 echo ""
-echo "═════════════════════════════════════════════════════════════"
-echo " Enforced on GitHub:"
-echo "   main — 2 approvals per PR, no direct push, no force push,"
-echo "          no deletion, admins NOT exempt"
-echo "   dev  — 1 approval per PR, no direct push, no force push,"
-echo "          no deletion, admins NOT exempt"
+echo "═══════════════════════════════════════════════════════════════"
+echo " Enforcement layers (all server-side on GitHub):"
 echo ""
-echo " Branch naming (feature/*, fix/*, hotfix/*, chore/*, docs/*,"
-echo " test/*, release/*) is enforced locally by the pre-push hook."
-echo " Install it on every clone: ./scripts/install-hooks.sh"
-echo "═════════════════════════════════════════════════════════════"
+echo "   1. .github/workflows/ci.yml (in the repo, runs for everyone)"
+echo "      • Branch Name Check  — rejects feature/fix/… naming violations"
+echo "      • Commit Message Check — rejects non-Conventional Commits"
+echo "      • Build              — npm ci + vite build + backend syntax"
+echo ""
+echo "   2. Branch protection (this script):"
+echo "      • main: 2 approvals, no direct push, CI required"
+echo "      • dev:  1 approval, no direct push, CI required"
+echo ""
+echo " Local hooks (per clone) still give the fastest feedback:"
+echo "   ./scripts/install-hooks.sh"
+echo "═══════════════════════════════════════════════════════════════"
