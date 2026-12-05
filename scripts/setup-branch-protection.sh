@@ -38,8 +38,19 @@ CHECKS='{
   ]
 }'
 
-# ── main: strictest — releases only ────────────────────────────────────────
-echo "→ Protecting main (release branch, 2 approvals + CI must pass)..."
+# ── Approval counts ─────────────────────────────────────────────────────────
+# SOLO MODE: 0 approvals on both branches. You still MUST open a PR to merge
+# (direct pushes stay blocked), but you can merge your own PRs immediately —
+# GitHub never allows self-approval, so any approval count > 0 blocks a
+# solo maintainer completely.
+#
+# When teammates join:
+#   DEV_APPROVALS=1  MAIN_APPROVALS=2
+DEV_APPROVALS=0
+MAIN_APPROVALS=0
+
+# ── main: release branch ──────────────────────────────────────────────────
+echo "→ Protecting main (release branch, ${MAIN_APPROVALS} approvals, CI required)..."
 HTTP=$(curl -s -o /tmp/main-protection.json -w "%{http_code}" -X PUT \
   -H "$AUTH" \
   -H "Accept: application/vnd.github+json" \
@@ -55,9 +66,9 @@ HTTP=$(curl -s -o /tmp/main-protection.json -w "%{http_code}" -X PUT \
     },
     "enforce_admins": true,
     "required_pull_request_reviews": {
-      "required_approving_review_count": 2,
+      "required_approving_review_count": '"${MAIN_APPROVALS}"',
       "dismiss_stale_reviews": true,
-      "require_last_push_approval": true
+      "require_last_push_approval": false
     },
     "restrictions": null,
     "allow_force_pushes": false,
@@ -71,7 +82,7 @@ fi
 
 # ── dev: integration branch ───────────────────────────────────────────────
 echo ""
-echo "→ Protecting dev (integration branch, 1 approval + CI must pass)..."
+echo "→ Protecting dev (integration branch, ${DEV_APPROVALS} approvals, CI required)..."
 HTTP=$(curl -s -o /tmp/dev-protection.json -w "%{http_code}" -X PUT \
   -H "$AUTH" \
   -H "Accept: application/vnd.github+json" \
@@ -87,7 +98,7 @@ HTTP=$(curl -s -o /tmp/dev-protection.json -w "%{http_code}" -X PUT \
     },
     "enforce_admins": true,
     "required_pull_request_reviews": {
-      "required_approving_review_count": 1,
+      "required_approving_review_count": '"${DEV_APPROVALS}"',
       "dismiss_stale_reviews": true,
       "require_last_push_approval": false
     },
