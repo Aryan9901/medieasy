@@ -1,17 +1,25 @@
 /**
  * MediEasy — Jenkins Pipeline
  * ─────────────────────────────────────────────────────────────────────────
- * Stages:
- *  1. Checkout        – pull source
- *  2. Install         – npm ci for frontend + backend
- *  3. Lint            – ESLint on frontend
- *  4. Test: Frontend  – Vitest with coverage
- *  5. Test: Backend   – Jest with coverage
- *  6. Build           – Vite production build
- *  7. Archive         – store test reports + coverage + build artefact
  *
- * Runs on any agent with Node.js 18+ available.
- * Triggered automatically on push to any branch.
+ * Branch strategy:
+ *
+ *  feature/* | fix/* | chore/* | docs/* | test/*
+ *    → Checkout → Install → Lint → Test (frontend + backend)
+ *    → NO build (save time on short-lived branches)
+ *
+ *  dev
+ *    → Checkout → Install → Lint → Test → Build
+ *    → Represents integration branch; every merge is verified end-to-end
+ *
+ *  main
+ *    → Checkout → Install → Lint → Test → Build → Archive artefact
+ *    → Production-ready; build output stored as a Jenkins artefact
+ *
+ * To add this pipeline to Jenkins:
+ *   New Item → Pipeline → Pipeline script from SCM → Git
+ *   Branch specifier: **  (all branches)
+ *   Script Path: Jenkinsfile
  */
 
 pipeline {
@@ -20,7 +28,7 @@ pipeline {
   options {
     timeout(time: 20, unit: 'MINUTES')
     disableConcurrentBuilds()
-    buildDiscarder(logRotator(numToKeepStr: '10'))
+    buildDiscarder(logRotator(numToKeepStr: '15'))
   }
 
   environment {
@@ -31,25 +39,25 @@ pipeline {
 
   stages {
 
-    // ── 1. Checkout ─────────────────────────────────────────────────────
+    // ── 1. Checkout ──────────────────────────────────────────────────────
     stage('Checkout') {
       steps {
         checkout scm
         sh 'node --version'
         sh 'npm --version'
-        echo "Branch: ${env.BRANCH_NAME} | Build: ${env.BUILD_NUMBER}"
+        echo "▶ Branch: ${env.BRANCH_NAME ?: 'unknown'} | Build #${env.BUILD_NUMBER}"
       }
     }
 
-    // ── 2. Install ──────────────────────────────────────────────────────
-    stage('Install Dependencies') {
+    // ── 2. Install (parallel) ────────────────────────────────────────────
+    stage('Install') {
       parallel {
-        stage('Frontend') {
+        stage('Frontend deps') {
           steps {
             sh 'npm ci --legacy-peer-deps'
           }
         }
-        stage('Backend') {
+        stage('Backend deps') {
           steps {
             dir('backend') {
               sh 'npm ci'
@@ -59,58 +67,61 @@ pipeline {
       }
     }
 
-    // ── 3. Lint ─────────────────────────────────────────────────────────
+    // ── 3. Lint ──────────────────────────────────────────────────────────
+    // Runs on ALL branches — warnings visible, never blocks.
     stage('Lint') {
       steps {
-        // Run lint but don't fail the pipeline — these are pre-existing
-        // warnings in the codebase. Fix them incrementally via code review.
         sh 'npm run lint || true'
       }
       post {
         always {
-          echo '📋 Lint complete — check output above for any issues.'
+          echo '📋 Lint complete — review warnings above.'
         }
       }
     }
 
-    // ── 4. Frontend Tests ───────────────────────────────────────────────
-    stage('Test: Frontend') {
-      steps {
-        sh 'npm run test:ci'
-      }
-      post {
-        always {
-          archiveArtifacts artifacts: 'coverage/**', allowEmptyArchive: true
+    // ── 4. Tests (parallel) ──────────────────────────────────────────────
+    // Runs on ALL branches.
+    stage('Test') {
+      parallel {
+        stage('Frontend — Vitest') {
+          steps {
+            sh 'npm run test:ci'
+          }
+          post {
+            always {
+              archiveArtifacts artifacts: 'coverage/**', allowEmptyArchive: true
+            }
+          }
+        }
+        stage('Backend — Jest') {
+          steps {
+            dir('backend') {
+              sh 'npm run test:ci'
+            }
+          }
+          post {
+            always {
+              archiveArtifacts artifacts: 'backend/coverage/**', allowEmptyArchive: true
+            }
+          }
         }
       }
     }
 
-    // ── 5. Backend Tests ────────────────────────────────────────────────
-    stage('Test: Backend') {
-      steps {
-        dir('backend') {
-          sh 'npm run test:ci'
-        }
-      }
-      post {
-        always {
-          archiveArtifacts artifacts: 'backend/coverage/**', allowEmptyArchive: true
-        }
-      }
-    }
-
-    // ── 6. Build ────────────────────────────────────────────────────────
+    // ── 5. Build ─────────────────────────────────────────────────────────
+    // Runs only on dev and main — skipped on feature branches.
     stage('Build') {
       when {
         anyOf {
-          branch 'main'
           branch 'dev'
+          branch 'main'
           branch pattern: 'release/*', comparator: 'GLOB'
         }
       }
       steps {
         sh 'npm run build'
-        echo '✅ Production build complete — dist/ ready for deployment.'
+        echo '✅ Production build complete.'
       }
       post {
         success {
@@ -119,19 +130,32 @@ pipeline {
       }
     }
 
+    // ── 6. Archive (main only) ───────────────────────────────────────────
+    // Tags the build as a release candidate artefact only on main.
+    stage('Archive Release') {
+      when {
+        branch 'main'
+      }
+      steps {
+        echo "🚀 Release candidate — Build #${env.BUILD_NUMBER} from main"
+        archiveArtifacts artifacts: 'dist/**', fingerprint: true
+      }
+    }
+
   } // end stages
- 
+
   post {
     success {
-      echo "✅ Pipeline passed — ${env.BRANCH_NAME} #${env.BUILD_NUMBER}"
+      echo "✅ PASSED — ${env.BRANCH_NAME ?: 'branch'} #${env.BUILD_NUMBER}"
     }
     failure {
-      echo "❌ Pipeline FAILED — ${env.BRANCH_NAME} #${env.BUILD_NUMBER}"
-      // Add Slack/email notifi cation here when ready:
-      // slackSend channel: '#medieasy-ci', message: "FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}"
+      echo "❌ FAILED — ${env.BRANCH_NAME ?: 'branch'} #${env.BUILD_NUMBER}"
+    }
+    unstable {
+      echo "⚠️ UNSTABLE — ${env.BRANCH_NAME ?: 'branch'} #${env.BUILD_NUMBER}"
     }
     always {
       cleanWs()
     }
-  } 
+  }
 }
