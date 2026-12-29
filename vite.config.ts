@@ -8,19 +8,22 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    environment: 'jsdom',
+    environment: 'happy-dom',
     setupFiles: ['./src/tests/setup.ts'],
+    include: ['src/tests/**/*.test.{ts,tsx}'],
+    exclude: ['node_modules/**', 'dist/**', 'backend/**'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],
       reportsDirectory: './coverage',
+      include: ['src/**/*.{ts,tsx}'],
       exclude: [
         'node_modules/**',
         'src/tests/**',
         'src/vite-env.d.ts',
         'dist/**',
+        'backend/**',
       ],
     },
-    include: ['src/tests/**/*.test.{ts,tsx}'],
   },
 });
