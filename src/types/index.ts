@@ -85,11 +85,21 @@ export interface HealthRecord {
   id: string;
   customer_id: string;
   consultation_id?: string;
-  type: "consultation" | "symptom_check" | "prescription" | "lab_report";
+  type:
+    | 'consultation'
+    | 'symptom_check'
+    | 'prescription'
+    | 'lab_report'
+    | 'vaccination'
+    | 'imaging'
+    | 'discharge_summary'
+    | 'other';
   title: string;
   description: string;
   data: any;
   attachments?: string[];
+  doctor_name?: string;
+  consultation_date?: string;
   created_at: string;
 }
 

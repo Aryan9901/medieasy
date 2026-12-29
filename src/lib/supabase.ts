@@ -78,7 +78,7 @@ class ApiClient {
       }
 
       const data = await response.json();
-      return { data: data.data || data, message: data.message };
+      return { data: data, message: data.message };
     } catch (error) {
       console.error("API request failed:", error);
       return { error: "Network error" };
@@ -233,6 +233,115 @@ export const doctorsAPI = {
   delete: async (id: string) => {
     return apiClient.delete(`/doctors/${id}`);
   },
+};
+
+// Health Records API
+export const healthRecordsAPI = {
+  /**
+   * Upload a new health record. Pass a FormData that may include
+   * attachments (files) plus text fields: type, title, description, data.
+   */
+  create: async (formData: FormData) => {
+    const url = `${API_BASE_URL}/health-records`;
+    const token = localStorage.getItem('auth_token');
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          ...(token && { Authorization: `Bearer ${token}` }),
+          // Do NOT set Content-Type – browser sets it with the boundary
+        },
+        body: formData,
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ error: 'Upload failed' }));
+        return { error: err.error || `HTTP ${response.status}` };
+      }
+      const data = await response.json();
+      return { data: data, message: data.message };
+    } catch {
+      return { error: 'Network error' };
+    }
+  },
+
+  getAll: async (params?: { type?: string; search?: string; limit?: number; offset?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.type)   qs.append('type', params.type);
+    if (params?.search) qs.append('search', params.search);
+    if (params?.limit)  qs.append('limit', String(params.limit));
+    if (params?.offset) qs.append('offset', String(params.offset));
+    return apiClient.get<any>(`/health-records${qs.toString() ? `?${qs}` : ''}`);
+  },
+
+  getById: async (id: string) => apiClient.get<any>(`/health-records/${id}`),
+
+  update: async (id: string, formData: FormData) => {
+    const url = `${API_BASE_URL}/health-records/${id}`;
+    const token = localStorage.getItem('auth_token');
+    try {
+      const response = await fetch(url, {
+        method: 'PUT',
+        headers: { ...(token && { Authorization: `Bearer ${token}` }) },
+        body: formData,
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ error: 'Update failed' }));
+        return { error: err.error || `HTTP ${response.status}` };
+      }
+      const data = await response.json();
+      return { data: data, message: data.message };
+    } catch {
+      return { error: 'Network error' };
+    }
+  },
+
+  delete: async (id: string) => apiClient.delete(`/health-records/${id}`),
+
+  extractInfo: async (id: string) => apiClient.get<any>(`/health-records/${id}/extract`),
+};
+
+// ABHA API
+export const abhaAPI = {
+  /** Send OTP to mobile for ABHA creation */
+  sendOtp: async (mobile: string, purpose = 'register') =>
+    apiClient.post('/abha/send-otp', { mobile, purpose }),
+
+  /** Verify OTP and create ABHA profile */
+  verifyOtp: async (txnId: string, otp: string, profileData?: {
+    name?: string; dob?: string; gender?: string;
+    mobile?: string; state?: string; district?: string;
+  }) => apiClient.post('/abha/verify-otp', { txnId, otp, ...profileData }),
+
+  /** Link existing ABHA number/address */
+  link: async (data: { abhaNumber?: string; abhaAddress?: string; name?: string; mobile?: string }) =>
+    apiClient.post('/abha/link', data),
+
+  /** Get stored ABHA profile */
+  getProfile: async () => apiClient.get<any>('/abha/profile'),
+
+  /** Get all consent requests */
+  getConsents: async () => apiClient.get<any>('/abha/consents'),
+
+  /** Raise a consent request */
+  requestConsent: async (data?: {
+    hipId?: string; dateFrom?: string; dateTo?: string; purpose?: string;
+  }) => apiClient.post('/abha/consent', data || {}),
+
+  /** Trigger data fetch for a granted consent */
+  fetchHealthInfo: async (consentId: string) =>
+    apiClient.post('/abha/health-info/request', { consentId }),
+
+  /** Get synced ABHA health records */
+  getRecords: async () => apiClient.get<any>('/abha/records'),
+
+  /** Get event queue history */
+  getEvents: async () => apiClient.get<any>('/abha/events'),
+
+  // Legacy aliases kept for backward compatibility
+  verify: async (data: { abhaNumber?: string; abhaAddress?: string }) =>
+    apiClient.post('/abha/link', data),
+  sync: async (data: { abhaNumber?: string; abhaAddress?: string }) =>
+    apiClient.post('/abha/link', data),
 };
 
 // Utility functions for backward compatibility
