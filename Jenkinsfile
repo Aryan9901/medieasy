@@ -26,6 +26,7 @@ pipeline {
   environment {
     NODE_ENV = 'test'
     CI       = 'true'
+    PATH     = "/opt/homebrew/bin:${env.PATH}"
   }
 
   stages {
