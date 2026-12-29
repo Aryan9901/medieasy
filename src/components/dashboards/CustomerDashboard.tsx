@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
+import HealthRecords from "../health/HealthRecords";
 import {
   Calendar,
   FileText,
@@ -474,20 +475,7 @@ const CustomerDashboard: React.FC = () => {
     </div>
   );
 
-  const renderHealthRecords = () => (
-    <div className="space-y-6">
-      <Card className="p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">
-          Health Records
-        </h3>
-        <div className="text-center py-8">
-          <FileText className="mx-auto text-gray-400 mb-4" size={48} />
-          <p className="text-gray-500">No health records available yet.</p>
-          <Button className="mt-4">Upload Records</Button>
-        </div>
-      </Card>
-    </div>
-  );
+  const renderHealthRecords = () => <HealthRecords />;
 
   const renderAppointments = () => (
     <div className="space-y-6">

@@ -72,3 +72,7 @@ coverage/
 *.json.bak
 .tmp/
 tmp/
+
+
+uploads
+uploads/*
