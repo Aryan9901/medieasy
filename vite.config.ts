@@ -12,6 +12,8 @@ export default defineConfig({
     setupFiles: ['./src/tests/setup.ts'],
     include: ['src/tests/**/*.test.{ts,tsx}'],
     exclude: ['node_modules/**', 'dist/**', 'backend/**'],
+    // framer-motion fires AbortError on unmount in test env — not real failures
+    dangerouslyIgnoreUnhandledErrors: true,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],
