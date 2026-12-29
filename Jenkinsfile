@@ -80,15 +80,7 @@ pipeline {
       }
       post {
         always {
-          // Publish coverage if available
-          publishHTML(target: [
-            allowMissing:          true,
-            alwaysLinkToLastBuild: true,
-            keepAll:               true,
-            reportDir:             'coverage',
-            reportFiles:           'index.html',
-            reportName:            'Frontend Coverage Report',
-          ])
+          archiveArtifacts artifacts: 'coverage/**', allowEmptyArchive: true
         }
       }
     }
@@ -102,17 +94,7 @@ pipeline {
       }
       post {
         always {
-          publishHTML(target: [
-            allowMissing:          true,
-            alwaysLinkToLastBuild: true,
-            keepAll:               true,
-            reportDir:             'backend/coverage',
-            reportFiles:           'index.html',
-            reportName:            'Backend Coverage Report',
-          ])
-          // JUnit-compatible output for Jenkins test results view
-          // Jest outputs a junit.xml when JEST_JUNIT_OUTPUT_DIR is set.
-          // For now we just show the standard output.
+          archiveArtifacts artifacts: 'backend/coverage/**', allowEmptyArchive: true
         }
       }
     }
