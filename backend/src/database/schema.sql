@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS health_records (
   id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
   customer_id TEXT REFERENCES users(id) ON DELETE CASCADE,
   consultation_id TEXT REFERENCES consultations(id) ON DELETE SET NULL,
-  type TEXT DEFAULT 'consultation' CHECK (type IN ('consultation', 'symptom_check', 'prescription', 'lab_report')),
+  type TEXT DEFAULT 'consultation' CHECK (type IN ('consultation', 'symptom_check', 'prescription', 'lab_report', 'vaccination', 'imaging', 'discharge_summary', 'other')),
   title TEXT,
   description TEXT,
   data TEXT DEFAULT '{}',

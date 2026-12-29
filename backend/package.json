@@ -7,7 +7,11 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "migrate": "node src/database/migrate.js",
-    "seed": "node src/database/seed.js"
+    "migrate:abha": "node src/database/migrate-abha.js",
+    "seed": "node src/database/seed.js",
+    "test": "jest --forceExit",
+    "test:coverage": "jest --coverage --forceExit",
+    "test:ci": "jest --ci --coverage --forceExit --reporters=default"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
@@ -30,7 +34,9 @@
     "uuid": "^9.0.1"
   },
   "devDependencies": {
-    "nodemon": "^3.0.2"
+    "jest": "^30.5.2",
+    "nodemon": "^3.0.2",
+    "supertest": "^7.3.2"
   },
   "keywords": [
     "healthcare",

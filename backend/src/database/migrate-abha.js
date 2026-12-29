@@ -99,10 +99,14 @@ async function migrate() {
   await db.run(`CREATE INDEX IF NOT EXISTS idx_abha_events_status ON abha_events(status)`);
 
   console.log("ABHA migration complete.");
-  process.exit(0);
+  if (require.main === module) process.exit(0);
 }
 
-migrate().catch((e) => {
+if (require.main === module) {
+  migrate().catch((e) => {
   console.error("Migration failed:", e);
   process.exit(1);
-});
+  });
+}
+
+module.exports = migrate;
