@@ -9,7 +9,7 @@
  *  - Security   : password / sessions
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   User, Phone, MapPin, Calendar, Shield, Lock,
@@ -18,7 +18,9 @@ import {
   Stethoscope, Award, Clock,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { authAPI, abhaAPI, healthRecordsAPI } from '../../lib/supabase';
 import Button from '../ui/Button';
+import Modal from '../ui/Modal';
 import AbhaProfileSection from './AbhaProfileSection';
 import HealthRecords from '../health/HealthRecords';
 
@@ -34,6 +36,11 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
   const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [abhaLinked, setAbhaLinked] = useState(false);
+  const [recordsCount, setRecordsCount] = useState(0);
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [changingPw, setChangingPw] = useState(false);
   const [form, setForm] = useState({
     name: user?.name || '',
     phone: user?.phone || '',
@@ -44,6 +51,36 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
   });
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
+  useEffect(() => {
+    setActiveTab(defaultTab);
+  }, [defaultTab]);
+
+  useEffect(() => {
+    setForm({
+      name: user?.name || '',
+      phone: user?.phone || '',
+      location: user?.location || '',
+      age: user?.age ? String(user.age) : '',
+      gender: user?.gender || '',
+      language: user?.language || 'en',
+    });
+  }, [user]);
+
+  useEffect(() => {
+    let active = true;
+    abhaAPI.getProfile().then((res) => {
+      if (active) setAbhaLinked(!res.error && Boolean((res.data as { data?: unknown })?.data));
+    });
+    healthRecordsAPI.getAll({ limit: 1 }).then((res) => {
+      if (!active || res.error) return;
+      const total = (res.data as { pagination?: { total?: number } })?.pagination?.total;
+      if (typeof total === 'number') setRecordsCount(total);
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
+
   const showToast = (msg: string, type: 'success' | 'error') => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 3000);
@@ -53,9 +90,11 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
     setSaving(true);
     try {
       const { error } = await updateProfile({
-        name: form.name, phone: form.phone, location: form.location,
+        name: form.name,
+        phone: form.phone || undefined,
+        location: form.location || undefined,
         age: form.age ? Number(form.age) : undefined,
-        gender: form.gender as 'male' | 'female' | 'other',
+        gender: (form.gender || undefined) as 'male' | 'female' | 'other' | undefined,
         language: form.language,
       });
       if (error) { showToast(String(error), 'error'); return; }
@@ -63,6 +102,54 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
       setEditing(false);
     } finally { setSaving(false); }
   };
+
+  const handleCancelEdit = () => {
+    setForm({
+      name: user?.name || '',
+      phone: user?.phone || '',
+      location: user?.location || '',
+      age: user?.age ? String(user.age) : '',
+      gender: user?.gender || '',
+      language: user?.language || 'en',
+    });
+    setEditing(false);
+  };
+
+  const handleChangePassword = async () => {
+    if (!pwForm.currentPassword || pwForm.newPassword.length < 6) {
+      showToast('New password must be at least 6 characters', 'error');
+      return;
+    }
+    if (pwForm.newPassword !== pwForm.confirmPassword) {
+      showToast('New passwords do not match', 'error');
+      return;
+    }
+    setChangingPw(true);
+    try {
+      const res = await authAPI.changePassword(pwForm.currentPassword, pwForm.newPassword);
+      if (res.error) {
+        showToast(res.error, 'error');
+        return;
+      }
+      showToast('Password changed successfully', 'success');
+      setShowPasswordModal(false);
+      setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    } finally {
+      setChangingPw(false);
+    }
+  };
+
+  const completionItems = [
+    { label: 'Name', done: !!user?.name },
+    { label: 'Mobile', done: !!user?.phone },
+    { label: 'Location', done: !!user?.location },
+    { label: 'Age', done: !!user?.age },
+    { label: 'Gender', done: !!user?.gender },
+    { label: 'ABHA ID', done: abhaLinked },
+  ];
+  const completionPct = Math.round(
+    (completionItems.filter((i) => i.done).length / completionItems.length) * 100
+  );
 
   const initials = (user?.name || 'U').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
@@ -155,7 +242,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
             const Icon = tab.icon;
             return (
               <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-5 py-4 text-sm font-semibold whitespace-nowrap transition-all flex-shrink-0 border-b-3 -mb-px ${activeTab === tab.id
+                className={`flex items-center gap-2 px-5 py-4 text-sm font-semibold whitespace-nowrap transition-all flex-shrink-0 border-b-2 -mb-px ${activeTab === tab.id
                   ? 'text-blue-600 border-blue-600 bg-white'
                   : 'text-gray-500 border-transparent hover:text-gray-800 hover:bg-white/50'}`}>
                 <Icon size={16} />
@@ -180,15 +267,15 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
                   {/* Quick action cards */}
                   <div className="grid grid-cols-2 gap-3">
                     {[
-                      { icon: Shield, label: 'ABHA Health ID', desc: 'Manage your national health identity', tab: 'abha', color: 'blue', bg: 'bg-blue-50', iconColor: 'text-blue-600' },
-                      { icon: FileText, label: 'Health Records', desc: 'View ABHA-linked medical records', tab: 'records', color: 'green', bg: 'bg-green-50', iconColor: 'text-green-600' },
-                      { icon: Stethoscope, label: 'Consultations', desc: 'Your appointment history', tab: 'overview', color: 'purple', bg: 'bg-purple-50', iconColor: 'text-purple-600' },
-                      { icon: Award, label: 'Health Score', desc: 'Track your wellness metrics', tab: 'overview', color: 'orange', bg: 'bg-orange-50', iconColor: 'text-orange-500' },
+                      { icon: Shield, label: 'ABHA Health ID', desc: 'Manage your national health identity', action: () => setActiveTab('abha'), bg: 'bg-blue-50 border-blue-100', iconColor: 'text-blue-600' },
+                      { icon: FileText, label: 'Health Records', desc: `${recordsCount} record${recordsCount === 1 ? '' : 's'} uploaded`, action: () => onNavigate ? onNavigate('records') : setActiveTab('records'), bg: 'bg-green-50 border-green-100', iconColor: 'text-green-600' },
+                      { icon: Stethoscope, label: 'Consultations', desc: 'Your appointment history', action: () => onNavigate?.('appointments'), bg: 'bg-purple-50 border-purple-100', iconColor: 'text-purple-600' },
+                      { icon: Award, label: 'Find Doctors', desc: 'Book video consultations', action: () => onNavigate?.('doctors'), bg: 'bg-orange-50 border-orange-100', iconColor: 'text-orange-500' },
                     ].map(item => {
                       const Icon = item.icon;
                       return (
-                        <button key={item.label} onClick={() => setActiveTab(item.tab as Tab)}
-                          className={`${item.bg} rounded-xl p-4 text-left hover:scale-[1.02] active:scale-100 transition-transform border border-${item.color}-100`}>
+                        <button key={item.label} onClick={item.action}
+                          className={`${item.bg} rounded-xl p-4 text-left hover:scale-[1.02] active:scale-100 transition-transform border`}>
                           <Icon size={22} className={`${item.iconColor} mb-2`} />
                           <p className="font-semibold text-sm text-gray-900">{item.label}</p>
                           <p className="text-xs text-gray-500 mt-0.5 leading-tight">{item.desc}</p>
@@ -202,24 +289,17 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
                     <div className="flex items-center justify-between mb-2">
                       <p className="font-semibold text-sm text-gray-900">Profile Completion</p>
                       <span className="text-sm font-bold text-blue-600">
-                        {[user?.name, user?.phone, user?.location, user?.age, user?.gender].filter(Boolean).length * 20}%
+                        {completionPct}%
                       </span>
                     </div>
                     <div className="w-full bg-blue-100 rounded-full h-2 mb-3">
                       <div
                         className="bg-blue-600 h-2 rounded-full transition-all"
-                        style={{ width: `${[user?.name, user?.phone, user?.location, user?.age, user?.gender].filter(Boolean).length * 20}%` }}
+                        style={{ width: `${completionPct}%` }}
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
-                      {[
-                        { label: 'Name', done: !!user?.name },
-                        { label: 'Mobile', done: !!user?.phone },
-                        { label: 'Location', done: !!user?.location },
-                        { label: 'Age', done: !!user?.age },
-                        { label: 'Gender', done: !!user?.gender },
-                        { label: 'ABHA ID', done: false },
-                      ].map(item => (
+                      {completionItems.map(item => (
                         <div key={item.label} className="flex items-center gap-1.5 text-xs">
                           <div className={`w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 ${item.done ? 'bg-green-500' : 'bg-gray-200'}`}>
                             {item.done && <CheckCircle size={10} className="text-white" />}
@@ -237,13 +317,13 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
                     </h3>
                     <div className="space-y-2">
                       {[
-                        { icon: User, label: 'Account created', time: user?.created_at ? new Date(user.created_at).toLocaleDateString('en-IN') : '—', color: 'bg-blue-100 text-blue-600' },
-                        { icon: Shield, label: 'ABHA not linked yet', time: 'Set up now →', color: 'bg-yellow-100 text-yellow-600' },
-                        { icon: FileText, label: 'No records uploaded yet', time: 'Upload →', color: 'bg-green-100 text-green-600' },
+                        { icon: User, label: 'Account created', time: user?.created_at ? new Date(user.created_at).toLocaleDateString('en-IN') : '—', color: 'bg-blue-100 text-blue-600', onClick: undefined },
+                        { icon: Shield, label: abhaLinked ? 'ABHA Health ID linked' : 'ABHA not linked yet', time: abhaLinked ? 'Active' : 'Set up now →', color: abhaLinked ? 'bg-green-100 text-green-600' : 'bg-yellow-100 text-yellow-600', onClick: () => setActiveTab('abha') },
+                        { icon: FileText, label: recordsCount > 0 ? `${recordsCount} health record${recordsCount === 1 ? '' : 's'} saved` : 'No records uploaded yet', time: recordsCount > 0 ? 'View →' : 'Upload →', color: 'bg-green-100 text-green-600', onClick: () => onNavigate ? onNavigate('records') : setActiveTab('records') },
                       ].map(item => {
                         const Icon = item.icon;
                         return (
-                          <div key={item.label} className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
+                          <button key={item.label} onClick={item.onClick} disabled={!item.onClick} className="w-full flex items-center gap-3 p-3 bg-gray-50 hover:bg-gray-100 rounded-xl text-left transition-colors disabled:hover:bg-gray-50">
                             <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${item.color}`}>
                               <Icon size={15} />
                             </div>
@@ -251,7 +331,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
                               <p className="text-sm text-gray-800">{item.label}</p>
                             </div>
                             <span className="text-xs text-gray-400">{item.time}</span>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -290,7 +370,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
                       </Button>
                     ) : (
                       <div className="flex gap-2">
-                        <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                        <Button size="sm" variant="ghost" onClick={handleCancelEdit}>
                           <X size={14} className="mr-1" /> Cancel
                         </Button>
                         <Button size="sm" onClick={handleSave} disabled={saving}>
@@ -423,25 +503,27 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
                 <div className="space-y-4">
                   <h2 className="font-semibold text-gray-900">Security Settings</h2>
                   <div className="space-y-2.5">
-                    {[
-                      { label: 'Password', desc: 'Change your login password', action: 'Change' },
-                      { label: 'Two-Factor Auth', desc: 'Add extra security to your account', action: 'Enable' },
-                      { label: 'Active Sessions', desc: 'Logged in on 1 device', action: 'Manage' },
-                      { label: 'Privacy Settings', desc: 'Control your data sharing', action: 'View' },
-                    ].map(item => (
-                      <div key={item.label} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-100 hover:bg-gray-100 transition-colors">
-                        <div>
-                          <p className="font-medium text-sm text-gray-900">{item.label}</p>
-                          <p className="text-xs text-gray-500">{item.desc}</p>
-                        </div>
-                        <Button size="sm" variant="ghost">{item.action}</Button>
+                    <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-100 hover:bg-gray-100 transition-colors">
+                      <div>
+                        <p className="font-medium text-sm text-gray-900">Password</p>
+                        <p className="text-xs text-gray-500">Change your login password</p>
                       </div>
-                    ))}
-                  </div>
-                  <div className="p-4 bg-red-50 rounded-xl border border-red-100">
-                    <p className="font-semibold text-sm text-red-700 mb-1">Danger Zone</p>
-                    <p className="text-xs text-red-500 mb-3">These actions are permanent and cannot be undone.</p>
-                    <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white text-xs">Delete Account</Button>
+                      <Button size="sm" variant="secondary" onClick={() => setShowPasswordModal(true)}>Change</Button>
+                    </div>
+                    <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-100">
+                      <div>
+                        <p className="font-medium text-sm text-gray-900">Active Session</p>
+                        <p className="text-xs text-gray-500">Authenticated with JWT session token</p>
+                      </div>
+                      <span className="text-xs font-medium text-green-700 bg-green-100 px-2.5 py-1 rounded-full">Active</span>
+                    </div>
+                    <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-100">
+                      <div>
+                        <p className="font-medium text-sm text-gray-900">ABHA Data Consent</p>
+                        <p className="text-xs text-gray-500">Records are shared only with your approval</p>
+                      </div>
+                      <Button size="sm" variant="ghost" onClick={() => setActiveTab('abha')}>Manage</Button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -450,6 +532,49 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
           </AnimatePresence>
         </div>
       </div>
+
+      {/* Change Password Modal */}
+      <Modal
+        isOpen={showPasswordModal}
+        onClose={() => setShowPasswordModal(false)}
+        title="Change Password"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Current Password</label>
+            <input
+              type="password"
+              value={pwForm.currentPassword}
+              onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">New Password</label>
+            <input
+              type="password"
+              value={pwForm.newPassword}
+              onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+              placeholder="Minimum 6 characters"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Confirm New Password</label>
+            <input
+              type="password"
+              value={pwForm.confirmPassword}
+              onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setShowPasswordModal(false)}>Cancel</Button>
+            <Button onClick={handleChangePassword} loading={changingPw}>Update Password</Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

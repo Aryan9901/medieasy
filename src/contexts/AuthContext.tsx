@@ -15,7 +15,7 @@ interface AuthContextType {
     userData: Partial<User>
   ) => Promise<{ error?: string | null }>;
   signOut: () => Promise<void>;
-  updateProfile: (data: Partial<User>) => Promise<{ error?: any }>;
+  updateProfile: (data: Partial<User>) => Promise<{ error?: string | null }>;
   refreshUser: () => Promise<void>;
 }
 
@@ -78,7 +78,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       setLoading(false);
       return { error: null };
-    } catch (error) {
+    } catch {
       setLoading(false);
       return { error: "Network error occurred" };
     }
@@ -114,7 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       setLoading(false);
       return { error: null };
-    } catch (error) {
+    } catch {
       setLoading(false);
       return { error: "Network error occurred" };
     }
@@ -146,7 +146,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       return { error: null };
-    } catch (error) {
+    } catch {
       return { error: "Network error occurred" };
     }
   };

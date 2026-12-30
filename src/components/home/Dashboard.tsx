@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
 import {
@@ -8,11 +8,11 @@ import {
   Heart,
   TrendingUp,
   Clock,
-  MapPin,
   Phone
 } from 'lucide-react';
 import Button from '../ui/Button';
 import Card from '../ui/Card';
+import { doctorsAPI, appointmentsAPI } from '../../lib/supabase';
 
 interface DashboardProps {
   onNavigate: (tab: string) => void;
@@ -45,32 +45,51 @@ const quickActions = [
   }
 ];
 
-const healthStats = [
-  {
-    label: 'Total Consultations',
-    value: '1,247',
-    change: '+12%',
-    icon: Heart,
-    color: 'text-pink-600'
-  },
-  {
-    label: 'Active Doctors',
-    value: '45',
-    change: '+5%',
-    icon: Users,
-    color: 'text-blue-600'
-  },
-  {
-    label: 'Response Time',
-    value: '2.3 min',
-    change: '-8%',
-    icon: Clock,
-    color: 'text-green-600'
-  }
-];
-
 const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const { t } = useTranslation();
+  const [doctorCount, setDoctorCount] = useState<number | null>(null);
+  const [appointmentCount, setAppointmentCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    doctorsAPI.getAll().then((res) => {
+      if (!active || res.error) return;
+      const list = (res.data as { data?: unknown[] })?.data;
+      if (Array.isArray(list)) setDoctorCount(list.length);
+    });
+    appointmentsAPI.getAll().then((res) => {
+      if (!active || res.error) return;
+      const list = (res.data as { data?: unknown[] })?.data;
+      if (Array.isArray(list)) setAppointmentCount(list.length);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const dynamicStats = [
+    {
+      label: 'My Consultations',
+      value: appointmentCount !== null ? String(appointmentCount) : '—',
+      change: 'Live count',
+      icon: Heart,
+      color: 'text-pink-600'
+    },
+    {
+      label: 'Registered Doctors',
+      value: doctorCount !== null ? String(doctorCount) : '—',
+      change: 'Available online',
+      icon: Users,
+      color: 'text-blue-600'
+    },
+    {
+      label: 'Emergency Response',
+      value: '24/7',
+      change: 'Helpline 108',
+      icon: Clock,
+      color: 'text-green-600'
+    }
+  ];
 
   return (
     <div className="space-y-6">{/* Removed duplicate container wrapper - App.tsx provides it */}
@@ -132,7 +151,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             Platform Statistics
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {healthStats.map((stat, index) => {
+            {dynamicStats.map((stat, index) => {
               const Icon = stat.icon;
               return (
                 <div key={index} className="text-center">

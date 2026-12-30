@@ -1,15 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
 import HealthRecords from "../health/HealthRecords";
 import {
   Calendar,
   FileText,
   Heart,
   Activity,
-  Clock,
   User,
-  Phone,
   MessageCircle,
   AlertTriangle,
   TrendingUp,
@@ -17,20 +14,16 @@ import {
   ExternalLink,
   Copy,
   CheckCircle,
+  XCircle,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import Card from "../ui/Card";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
-import Input from "../ui/Input";
-import {
-  generateMeetingId,
-  createJitsiLink,
-  formatDate,
-  formatTime,
-} from "../../lib/utils";
-import { Consultation } from "../../types";
+import { formatDate, buildDirectJitsiUrl } from "../../lib/utils";
+import { Consultation, Doctor } from "../../types";
 import { doctorsAPI, appointmentsAPI } from "../../lib/supabase";
+import toast from "react-hot-toast";
 
 interface AppointmentForm {
   doctorId: string;
@@ -45,9 +38,9 @@ const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: stri
   const [activeTab, setActiveTab] = useState(defaultTab);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [availableDoctors, setAvailableDoctors] = useState<any[]>([]);
+  const [availableDoctors, setAvailableDoctors] = useState<Doctor[]>([]);
   const [loadingDoctors, setLoadingDoctors] = useState(false);
-  const navigate = useNavigate();
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [appointmentForm, setAppointmentForm] = useState<AppointmentForm>({
     doctorId: "",
     doctorName: "",
@@ -56,11 +49,28 @@ const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: stri
     symptoms: "",
   });
 
+  // Sync tab when parent changes defaultTab (e.g. sidebar navigation)
+  useEffect(() => {
+    setActiveTab(defaultTab);
+  }, [defaultTab]);
+
   // Fetch doctors and appointments from API on component mount
   useEffect(() => {
     fetchDoctors();
     fetchAppointments();
   }, []);
+
+  const unwrapList = <T,>(payload: unknown): T[] => {
+    if (Array.isArray(payload)) return payload as T[];
+    if (payload && typeof payload === "object" && "data" in payload) {
+      const inner = (payload as { data?: unknown }).data;
+      if (Array.isArray(inner)) return inner as T[];
+    }
+    return [];
+  };
+
+  const isDoctorAvailable = (doc: Doctor) =>
+    doc.available !== undefined ? Boolean(doc.available) : Boolean(doc.availability);
 
   const fetchDoctors = async () => {
     setLoadingDoctors(true);
@@ -70,7 +80,7 @@ const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: stri
         console.error("Error fetching doctors:", response.error);
         setAvailableDoctors([]);
       } else {
-        setAvailableDoctors(Array.isArray(response.data) ? response.data : []);
+        setAvailableDoctors(unwrapList<Doctor>(response.data));
       }
     } catch (error) {
       console.error("Error fetching doctors:", error);
@@ -87,7 +97,7 @@ const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: stri
         console.error("Error fetching appointments:", response.error);
         setAppointments([]);
       } else {
-        setAppointments(Array.isArray(response.data) ? response.data : []);
+        setAppointments(unwrapList<Consultation>(response.data));
       }
     } catch (error) {
       console.error("Error fetching appointments:", error);
@@ -108,71 +118,60 @@ const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: stri
   };
   const [appointments, setAppointments] = useState<Consultation[]>([]);
 
-  const recentConsultations = [
-    {
-      id: "1",
-      doctor: "Dr. Sunita Patel",
-      date: "2024-01-10",
-      diagnosis: "Common Cold",
-      status: "completed",
-      rating: 5,
-    },
-    {
-      id: "2",
-      doctor: "Dr. Arun Singh",
-      date: "2024-01-05",
-      diagnosis: "Skin Allergy",
-      status: "completed",
-      rating: 4,
-    },
-  ];
+  const completedConsultations = appointments.filter((a) => a.status === "completed");
+  const upcomingCount = appointments.filter(
+    (a) => a.status === "scheduled" || a.status === "ongoing"
+  ).length;
 
   const healthMetrics = [
-    { label: "Blood Pressure", value: "120/80", status: "normal", icon: Heart },
-    { label: "Heart Rate", value: "72 bpm", status: "normal", icon: Activity },
-    { label: "Weight", value: "65 kg", status: "normal", icon: TrendingUp },
-    {
-      label: "Last Checkup",
-      value: "10 days ago",
-      status: "due",
-      icon: Calendar,
-    },
+    { label: "Total Appointments", value: String(appointments.length), status: "normal", icon: Calendar },
+    { label: "Upcoming", value: String(upcomingCount), status: upcomingCount > 0 ? "due" : "normal", icon: Activity },
+    { label: "Completed", value: String(completedConsultations.length), status: "normal", icon: Heart },
+    { label: "Doctors Online", value: String(availableDoctors.filter(isDoctorAvailable).length), status: "normal", icon: TrendingUp },
   ];
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "ongoing": return "bg-emerald-100 text-emerald-800";
+      case "completed": return "bg-green-100 text-green-800";
+      case "cancelled": return "bg-red-100 text-red-700";
+      default: return "bg-blue-100 text-blue-800";
+    }
+  };
 
   const handleBookAppointment = async () => {
     if (!appointmentForm.doctorId || !appointmentForm.scheduledAt) {
-      alert("Please select a doctor and appointment date/time");
+      toast.error("Please select a doctor and appointment date/time");
       return;
     }
 
     try {
-      // Prepare appointment data
       const appointmentData = {
         doctor_id: appointmentForm.doctorId,
         scheduled_at: new Date(appointmentForm.scheduledAt).toISOString(),
         notes: "",
         symptoms: appointmentForm.symptoms
-          ? appointmentForm.symptoms.split(",").map((s) => s.trim())
+          ? appointmentForm.symptoms.split(",").map((s) => s.trim()).filter(Boolean)
           : [],
       };
 
-      console.log(appointmentData);
-
-      // Call API to create appointment
       const response = await appointmentsAPI.create(appointmentData);
 
       if (response.error) {
-        alert(`Failed to book appointment: ${response.error}`);
+        toast.error(`Failed to book appointment: ${response.error}`);
         return;
       }
 
-      // Add the new appointment to local state
+      const created = ((response.data as { data?: Consultation })?.data ||
+        response.data) as Consultation;
+
       const newAppointment: Consultation = {
-        ...(response.data as any),
+        ...created,
+        doctor_name: created.doctor_name || appointmentForm.doctorName,
         doctor: appointmentForm.doctorName,
       };
 
-      setAppointments([newAppointment, ...appointments]);
+      setAppointments((prev) => [newAppointment, ...prev]);
       setIsBookingModalOpen(false);
       setAppointmentForm({
         doctorId: "",
@@ -182,19 +181,34 @@ const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: stri
         symptoms: "",
       });
 
-      const meetingLink = (response.data as any)?.meeting_link;
-      alert(
-        `Appointment booked successfully with ${appointmentForm.doctorName}!\nMeeting Link: ${meetingLink}`
-      );
+      toast.success(`Appointment booked with ${appointmentForm.doctorName}!`);
     } catch (error) {
       console.error("Error booking appointment:", error);
-      alert("Failed to book appointment. Please try again.");
+      toast.error("Failed to book appointment. Please try again.");
+    }
+  };
+
+  const handleCancelAppointment = async (id: string) => {
+    setCancellingId(id);
+    try {
+      const response = await appointmentsAPI.cancel(id);
+      if (response.error) {
+        toast.error(`Failed to cancel: ${response.error}`);
+        return;
+      }
+      setAppointments((prev) => prev.filter((a) => a.id !== id));
+      toast.success("Appointment cancelled");
+    } catch {
+      toast.error("Failed to cancel appointment");
+    } finally {
+      setCancellingId(null);
     }
   };
 
   const copyToClipboard = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
+    navigator.clipboard?.writeText(text);
     setCopiedId(id);
+    toast.success("Meeting link copied");
     setTimeout(() => setCopiedId(null), 2000);
   };
 
@@ -355,48 +369,47 @@ const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: stri
                     </div>
                   </div>
                   <span
-                    className={`px-3 py-1 rounded-full text-xs font-medium ${appointment.status === "scheduled"
-                        ? "bg-blue-100 text-blue-800"
-                        : "bg-green-100 text-green-800"
-                      }`}
+                    className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${getStatusBadge(appointment.status)}`}
                   >
                     {appointment.status}
                   </span>
                 </div>
 
-                {appointment.meeting_link && (
-                  <>
-                    <div className="bg-gray-50 p-3 rounded-lg mb-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
-                          <Video size={16} className="text-gray-600" />
-                          <span className="text-sm font-mono text-gray-700">
-                            {appointment.meeting_link}
-                          </span>
-                        </div>
-                        <button
-                          onClick={() =>
-                            copyToClipboard(
-                              appointment.meeting_link || "",
-                              appointment.id
-                            )
-                          }
-                          className="text-blue-600 hover:text-blue-700 transition-colors"
-                        >
-                          {copiedId === appointment.id ? (
-                            <CheckCircle size={16} />
-                          ) : (
-                            <Copy size={16} />
-                          )}
-                        </button>
+                {appointment.meeting_link && appointment.status !== "cancelled" && (
+                  <div className="bg-gray-50 p-3 rounded-lg mb-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center space-x-2 min-w-0">
+                        <Video size={16} className="text-gray-600 flex-shrink-0" />
+                        <span className="text-sm font-mono text-gray-700 truncate">
+                          {appointment.meeting_link}
+                        </span>
                       </div>
+                      <button
+                        onClick={() =>
+                          copyToClipboard(
+                            appointment.meeting_link || "",
+                            appointment.id
+                          )
+                        }
+                        className="text-blue-600 hover:text-blue-700 transition-colors flex-shrink-0"
+                      >
+                        {copiedId === appointment.id ? (
+                          <CheckCircle size={16} />
+                        ) : (
+                          <Copy size={16} />
+                        )}
+                      </button>
                     </div>
+                  </div>
+                )}
 
-                    <div className="flex space-x-2">
+                <div className="flex flex-wrap gap-2">
+                  {appointment.meeting_link && appointment.status !== "cancelled" && appointment.status !== "completed" && (
+                    <>
                       <Button
                         size="sm"
                         onClick={() =>
-                          window.open(appointment.meeting_link, "_blank")
+                          window.open(buildDirectJitsiUrl(appointment.meeting_link || ""), "_blank", "noopener,noreferrer")
                         }
                       >
                         <ExternalLink size={14} className="mr-1" />
@@ -416,9 +429,20 @@ const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: stri
                           ? "Copied!"
                           : "Copy Link"}
                       </Button>
-                    </div>
-                  </>
-                )}
+                    </>
+                  )}
+                  {(appointment.status === "scheduled" || appointment.status === "ongoing") && (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={cancellingId === appointment.id}
+                      onClick={() => handleCancelAppointment(appointment.id)}
+                    >
+                      <XCircle size={14} className="mr-1" />
+                      {cancellingId === appointment.id ? "Cancelling..." : "Cancel"}
+                    </Button>
+                  )}
+                </div>
               </div>
             ))
           )}
@@ -431,43 +455,64 @@ const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: stri
     <div className="space-y-6">
       <Card className="p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">
-          Recent Consultations
+          Completed Consultations
         </h3>
-        <div className="space-y-4">
-          {recentConsultations.map((consultation) => (
-            <div
-              key={consultation.id}
-              className="border border-gray-200 rounded-lg p-4"
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="font-medium text-gray-900">
-                  {consultation.doctor}
-                </h4>
-                <span className="text-sm text-gray-500">
-                  {consultation.date}
-                </span>
-              </div>
-              <p className="text-gray-600 mb-2">
-                Diagnosis: {consultation.diagnosis}
-              </p>
-              <div className="flex items-center justify-between">
-                <span className="inline-flex px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                  {consultation.status}
-                </span>
-                <div className="flex items-center">
-                  <span className="text-sm text-gray-500 mr-2">Rating:</span>
-                  <div className="flex">
-                    {[...Array(consultation.rating)].map((_, i) => (
-                      <span key={i} className="text-yellow-400">
-                        ★
-                      </span>
-                    ))}
-                  </div>
+        {completedConsultations.length === 0 ? (
+          <div className="text-center py-8">
+            <MessageCircle className="mx-auto text-gray-300 mb-3" size={44} />
+            <p className="text-gray-500">No completed consultations yet.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {completedConsultations.map((consultation) => (
+              <div
+                key={consultation.id}
+                className="border border-gray-200 rounded-lg p-4"
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-medium text-gray-900">
+                    {consultation.doctor_name || consultation.doctor || "Doctor"}
+                  </h4>
+                  <span className="text-sm text-gray-500">
+                    {formatDate(consultation.scheduled_at)}
+                  </span>
+                </div>
+                {consultation.diagnosis && (
+                  <p className="text-sm text-gray-700 mb-1">
+                    <strong>Diagnosis:</strong> {consultation.diagnosis}
+                  </p>
+                )}
+                {consultation.prescription && (
+                  <p className="text-sm text-gray-700 mb-2">
+                    <strong>Prescription:</strong> {consultation.prescription}
+                  </p>
+                )}
+                {consultation.symptoms && consultation.symptoms.length > 0 && (
+                  <p className="text-xs text-gray-500 mb-2">
+                    Symptoms: {consultation.symptoms.join(", ")}
+                  </p>
+                )}
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800 capitalize">
+                    {consultation.status}
+                  </span>
+                  {consultation.rating && (
+                    <div className="flex items-center">
+                      <span className="text-sm text-gray-500 mr-2">Rating:</span>
+                      <div className="flex">
+                        {[...Array(consultation.rating)].map((_, i) => (
+                          <span key={i} className="text-yellow-400">
+                            ★
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </Card>
     </div>
   );
@@ -537,50 +582,47 @@ const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: stri
                     </div>
                   </div>
                   <span
-                    className={`px-3 py-1 rounded-full text-xs font-medium ${appointment.status === "scheduled"
-                        ? "bg-blue-100 text-blue-800"
-                        : appointment.status === "ongoing"
-                          ? "bg-green-100 text-green-800"
-                          : "bg-gray-100 text-gray-800"
-                      }`}
+                    className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${getStatusBadge(appointment.status)}`}
                   >
                     {appointment.status}
                   </span>
                 </div>
 
-                {appointment.meeting_link && (
-                  <>
-                    <div className="bg-gray-50 p-3 rounded-lg mb-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
-                          <Video size={16} className="text-gray-600" />
-                          <span className="text-sm font-mono text-gray-700">
-                            {appointment.meeting_link}
-                          </span>
-                        </div>
-                        <button
-                          onClick={() =>
-                            copyToClipboard(
-                              appointment.meeting_link || "",
-                              `apt-${appointment.id}`
-                            )
-                          }
-                          className="text-blue-600 hover:text-blue-700 transition-colors"
-                        >
-                          {copiedId === `apt-${appointment.id}` ? (
-                            <CheckCircle size={16} />
-                          ) : (
-                            <Copy size={16} />
-                          )}
-                        </button>
+                {appointment.meeting_link && appointment.status !== "cancelled" && (
+                  <div className="bg-gray-50 p-3 rounded-lg mb-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center space-x-2 min-w-0">
+                        <Video size={16} className="text-gray-600 flex-shrink-0" />
+                        <span className="text-sm font-mono text-gray-700 truncate">
+                          {appointment.meeting_link}
+                        </span>
                       </div>
+                      <button
+                        onClick={() =>
+                          copyToClipboard(
+                            appointment.meeting_link || "",
+                            `apt-${appointment.id}`
+                          )
+                        }
+                        className="text-blue-600 hover:text-blue-700 transition-colors flex-shrink-0"
+                      >
+                        {copiedId === `apt-${appointment.id}` ? (
+                          <CheckCircle size={16} />
+                        ) : (
+                          <Copy size={16} />
+                        )}
+                      </button>
                     </div>
+                  </div>
+                )}
 
-                    <div className="flex space-x-2">
+                <div className="flex flex-wrap gap-2">
+                  {appointment.meeting_link && appointment.status !== "cancelled" && appointment.status !== "completed" && (
+                    <>
                       <Button
                         size="sm"
                         onClick={() =>
-                          window.open(appointment.meeting_link, "_blank")
+                          window.open(buildDirectJitsiUrl(appointment.meeting_link || ""), "_blank", "noopener,noreferrer")
                         }
                       >
                         <ExternalLink size={14} className="mr-1" />
@@ -600,9 +642,20 @@ const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: stri
                           ? "Copied!"
                           : "Copy Link"}
                       </Button>
-                    </div>
-                  </>
-                )}
+                    </>
+                  )}
+                  {(appointment.status === "scheduled" || appointment.status === "ongoing") && (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={cancellingId === appointment.id}
+                      onClick={() => handleCancelAppointment(appointment.id)}
+                    >
+                      <XCircle size={14} className="mr-1" />
+                      {cancellingId === appointment.id ? "Cancelling..." : "Cancel"}
+                    </Button>
+                  )}
+                </div>
               </div>
             ))
           )}
@@ -634,16 +687,19 @@ const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: stri
               <option value="">
                 {loadingDoctors ? "Loading doctors..." : "Choose a doctor..."}
               </option>
-              {availableDoctors.map((doctor) => (
-                <option
-                  key={doctor.id}
-                  value={doctor.id}
-                  disabled={!doctor.available}
-                >
-                  {doctor.name} - {doctor.specialization} ({doctor.experience}){" "}
-                  {!doctor.available ? "- Unavailable" : ""}
-                </option>
-              ))}
+              {availableDoctors.map((doctor) => {
+                const avail = isDoctorAvailable(doctor);
+                return (
+                  <option
+                    key={doctor.id}
+                    value={doctor.id}
+                    disabled={!avail}
+                  >
+                    {doctor.name} - {doctor.specialization} ({doctor.experience}){" "}
+                    {!avail ? "- Unavailable" : ""}
+                  </option>
+                );
+              })}
             </select>
             {availableDoctors.length === 0 && !loadingDoctors && (
               <p className="text-sm text-red-600 mt-1">

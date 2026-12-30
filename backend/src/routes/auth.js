@@ -5,15 +5,45 @@ const AuthUtils = require("../utils/auth");
 const { authenticateToken } = require("../middleware/auth");
 const router = express.Router();
 
+function safeParseJSON(val, fallback) {
+  if (val === null || val === undefined) return fallback;
+  if (typeof val === "object") return val;
+  try {
+    return JSON.parse(val);
+  } catch {
+    return fallback;
+  }
+}
+
+function formatDoctorProfile(doctorProfile) {
+  if (!doctorProfile) return null;
+  return {
+    ...doctorProfile,
+    available: doctorProfile.availability === 1,
+    verified: doctorProfile.verified === 1,
+    languages: safeParseJSON(doctorProfile.languages, ["en"]),
+    education: safeParseJSON(doctorProfile.education, []),
+    certifications: safeParseJSON(doctorProfile.certifications, []),
+    working_hours: safeParseJSON(doctorProfile.working_hours, {}),
+  };
+}
+
+const isValidOptionalPhone = (val) => {
+  if (val === undefined || val === null || String(val).trim() === "") return true;
+  return AuthUtils.validatePhone(String(val));
+};
+
 // Validation rules
 const signupValidation = [
   body("email").isEmail().normalizeEmail(),
   body("password").isLength({ min: 6 }),
   body("name").trim().isLength({ min: 2 }),
-  body("phone").optional().isMobilePhone(),
+  body("phone").optional({ values: "falsy" }).custom(isValidOptionalPhone).withMessage("Invalid phone number"),
+  body("age").optional({ values: "falsy" }).isInt({ min: 1, max: 120 }),
+  body("gender").optional({ values: "falsy" }).isIn(["male", "female", "other"]),
   body("role").optional().isIn(["customer", "doctor"]),
   body("language").optional().isIn(["en", "hi"]),
-  body("location").optional().trim().isLength({ min: 2 }),
+  body("location").optional({ values: "falsy" }).trim().isLength({ min: 2 }),
 ];
 
 const signinValidation = [
@@ -157,7 +187,7 @@ router.get("/me", authenticateToken, async (req, res) => {
         "SELECT * FROM doctors WHERE id = ?",
         [user.id]
       );
-      if (doctorProfile) user.doctor_profile = doctorProfile;
+      if (doctorProfile) user.doctor_profile = formatDoctorProfile(doctorProfile);
     }
 
     res.json({ user });
@@ -173,11 +203,11 @@ router.put(
   authenticateToken,
   [
     body("name").optional().trim().isLength({ min: 2 }),
-    body("phone").optional().isMobilePhone(),
-    body("age").optional().isInt({ min: 1, max: 120 }),
-    body("gender").optional().isIn(["male", "female", "other"]),
+    body("phone").optional({ values: "falsy" }).custom(isValidOptionalPhone).withMessage("Invalid phone number"),
+    body("age").optional({ values: "falsy" }).isInt({ min: 1, max: 120 }),
+    body("gender").optional({ values: "falsy" }).isIn(["male", "female", "other"]),
     body("language").optional().isIn(["en", "hi"]),
-    body("location").optional().trim().isLength({ min: 2 }),
+    body("location").optional({ values: "falsy" }).trim().isLength({ min: 2 }),
   ],
   async (req, res) => {
     try {
@@ -205,13 +235,60 @@ router.put(
       );
 
       const updatedUser = await db.get(
-        "SELECT id, email, name, phone, age, gender, language, location, role, avatar_url, updated_at FROM users WHERE id = ?",
+        "SELECT id, email, name, phone, age, gender, language, location, role, avatar_url, created_at, updated_at FROM users WHERE id = ?",
         [req.user.id]
       );
+
+      if (updatedUser && updatedUser.role === "doctor") {
+        const doctorProfile = await db.get("SELECT * FROM doctors WHERE id = ?", [updatedUser.id]);
+        if (doctorProfile) updatedUser.doctor_profile = formatDoctorProfile(doctorProfile);
+      }
 
       res.json({ message: "Profile updated successfully", user: updatedUser });
     } catch (error) {
       console.error("Update profile error:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
+// POST /api/auth/change-password
+router.post(
+  "/change-password",
+  authenticateToken,
+  [
+    body("currentPassword").notEmpty().withMessage("Current password is required"),
+    body("newPassword").isLength({ min: 6 }).withMessage("New password must be at least 6 characters"),
+  ],
+  async (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ error: errors.array()[0]?.msg || "Validation failed", details: errors.array() });
+      }
+
+      const { currentPassword, newPassword } = req.body;
+      if (currentPassword === newPassword) {
+        return res.status(400).json({ error: "New password must be different from current password" });
+      }
+
+      const user = await db.get("SELECT id, password_hash FROM users WHERE id = ?", [req.user.id]);
+      if (!user) return res.status(404).json({ error: "User not found" });
+
+      const valid = await AuthUtils.comparePassword(currentPassword, user.password_hash);
+      if (!valid) {
+        return res.status(401).json({ error: "Current password is incorrect" });
+      }
+
+      const newHash = await AuthUtils.hashPassword(newPassword);
+      await db.run(
+        "UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?",
+        [newHash, req.user.id]
+      );
+
+      res.json({ message: "Password updated successfully" });
+    } catch (error) {
+      console.error("Change password error:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   }

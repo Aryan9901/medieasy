@@ -8,7 +8,6 @@ import {
   Globe, 
   Smartphone,
   Star,
-  CheckCircle,
   ArrowRight,
   Play,
   Menu,
@@ -24,6 +23,7 @@ const LandingPage: React.FC = () => {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showDemoModal, setShowDemoModal] = useState(false);
 
   const features = [
     {
@@ -202,7 +202,7 @@ const LandingPage: React.FC = () => {
                   Start Free Consultation
                   <ArrowRight className="ml-2" size={20} />
                 </Button>
-                <Button variant="ghost" size="lg">
+                <Button variant="ghost" size="lg" onClick={() => setShowDemoModal(true)}>
                   <Play className="mr-2" size={20} />
                   Watch Demo
                 </Button>
@@ -426,7 +426,7 @@ const LandingPage: React.FC = () => {
       </section>
 
       {/* Footer */}
-      <footer className="bg-gray-900 text-white py-12">
+      <footer id="contact" className="bg-gray-900 text-white py-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             <div>
@@ -477,6 +477,45 @@ const LandingPage: React.FC = () => {
           </div>
         </div>
       </footer>
+
+      {/* Demo Preview Modal */}
+      <Modal
+        isOpen={showDemoModal}
+        onClose={() => setShowDemoModal(false)}
+        title="How MediEasy Works"
+        size="lg"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600">
+            MediEasy brings complete rural healthcare into one simple platform:
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+            {[
+              { title: '1. Symptom Checker', desc: 'Get instant triage severity, possible conditions, and next-step guidance.' },
+              { title: '2. Doctor Video Calls', desc: 'Browse verified doctors and launch direct Jitsi video consultations.' },
+              { title: '3. Health Records + AI', desc: 'Upload prescriptions & lab reports and extract structured insights.' },
+              { title: '4. ABHA Health ID', desc: 'Create or link your national health identity with consent-based sync.' },
+            ].map((step) => (
+              <div key={step.title} className="bg-blue-50 border border-blue-100 rounded-xl p-4">
+                <p className="font-semibold text-blue-900 mb-1">{step.title}</p>
+                <p className="text-xs text-blue-800">{step.desc}</p>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setShowDemoModal(false)}>Close</Button>
+            <Button
+              onClick={() => {
+                setShowDemoModal(false);
+                setAuthMode('signup');
+                setShowAuthModal(true);
+              }}
+            >
+              Get Started Free
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Auth Modal */}
       <Modal

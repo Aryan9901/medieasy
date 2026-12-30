@@ -157,9 +157,10 @@ async function seed() {
     },
   ];
 
+  const jitsiBase = (process.env.JITSI_BASE_URL || 'https://meet.ffmuc.net').replace(/\/+$/, '');
   for (const c of consults) {
-    const meetingId = Math.random().toString(36).substring(2,7).toUpperCase();
-    const meetingLink = `https://meet.jit.si/${meetingId}#config.prejoinPageEnabled=false`;
+    const meetingId = Math.random().toString(36).substring(2, 12).toUpperCase();
+    const meetingLink = `${jitsiBase}/medieasy-${meetingId}`;
     await db.run(
       `INSERT INTO consultations
          (id,customer_id,doctor_id,type,status,scheduled_at,duration,symptoms,

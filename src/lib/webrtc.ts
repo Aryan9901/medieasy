@@ -3,7 +3,6 @@ import Peer from 'peerjs';
 export class VideoCall {
   private peer: Peer | null = null;
   private localStream: MediaStream | null = null;
-  private remoteStream: MediaStream | null = null;
   
   constructor(private onRemoteStream?: (stream: MediaStream) => void) {}
   
@@ -30,7 +29,6 @@ export class VideoCall {
           call.answer(stream);
           
           call.on('stream', (remoteStream) => {
-            this.remoteStream = remoteStream;
             this.onRemoteStream?.(remoteStream);
           });
         } catch (error) {
@@ -57,7 +55,6 @@ export class VideoCall {
     const call = this.peer.call(targetId, stream);
     
     call.on('stream', (remoteStream) => {
-      this.remoteStream = remoteStream;
       this.onRemoteStream?.(remoteStream);
     });
   }

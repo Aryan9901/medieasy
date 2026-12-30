@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Video, VideoOff, Mic, MicOff, Phone, PhoneOff } from 'lucide-react';
+import { Video, VideoOff, Mic, MicOff, PhoneOff } from 'lucide-react';
 import Button from '../ui/Button';
 import { VideoCall as VideoCallService } from '../../lib/webrtc';
 
@@ -10,15 +10,14 @@ interface VideoCallProps {
 }
 
 const VideoCall: React.FC<VideoCallProps> = ({
-  doctorId,
+  doctorId: _doctorId,
   doctorName,
   onEndCall
 }) => {
+  void _doctorId;
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const [videoCall] = useState(() => new VideoCallService());
-  const [isConnected, setIsConnected] = useState(false);
-  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [isVideoEnabled, setIsVideoEnabled] = useState(true);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
   const [callStatus, setCallStatus] = useState<'connecting' | 'connected' | 'ended'>('connecting');
@@ -32,7 +31,6 @@ const VideoCall: React.FC<VideoCallProps> = ({
         
         // Get local stream
         const stream = await videoCall.getLocalStream();
-        setLocalStream(stream);
         
         if (localVideoRef.current) {
           localVideoRef.current.srcObject = stream;
@@ -43,7 +41,6 @@ const VideoCall: React.FC<VideoCallProps> = ({
           if (remoteVideoRef.current) {
             remoteVideoRef.current.srcObject = remoteStream;
           }
-          setIsConnected(true);
           setCallStatus('connected');
         };
         

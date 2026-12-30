@@ -54,6 +54,18 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, activeTab, onTabChan
 
   const sidebarContent = (
     <>
+      {/* Mobile drawer header */}
+      <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-100 lg:hidden">
+        <span className="font-bold text-gray-900 text-base">MediEasy</span>
+        <button
+          onClick={onClose}
+          aria-label="Close menu"
+          className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 transition-colors"
+        >
+          <X size={20} />
+        </button>
+      </div>
+
       {/* Nav items */}
       <nav className="flex-1 overflow-y-auto p-3">
         <ul className="space-y-1">

@@ -318,7 +318,7 @@ const AbhaProfileSection: React.FC = () => {
                             </div>
                           )}
                           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                            {rec.hip_id && (
+                            {Boolean(rec.hip_id) && (
                               <span className="text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded-full">
                                 HIP: {String(rec.hip_id)}
                               </span>

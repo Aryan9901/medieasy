@@ -35,13 +35,18 @@ const AppContent: React.FC = () => {
       case 'home': return <Dashboard onNavigate={setActiveTab} />;
       case 'dashboard':
         switch (user.role) {
-          case 'doctor': return <DoctorDashboard />;
+          case 'doctor': return <DoctorDashboard onNavigate={setActiveTab} />;
           case 'manager': return <ManagerDashboard />;
           default: return <CustomerDashboard onNavigate={setActiveTab} />;
         }
-      case 'appointments': return <CustomerDashboard defaultTab="appointments" onNavigate={setActiveTab} />;
+      case 'appointments':
+        if (user.role === 'doctor') return <DoctorDashboard defaultTab="appointments" onNavigate={setActiveTab} />;
+        if (user.role === 'manager') return <ManagerDashboard defaultTab="appointments" />;
+        return <CustomerDashboard defaultTab="appointments" onNavigate={setActiveTab} />;
       case 'symptoms': return <SymptomAnalysisApp />;
-      case 'doctors': return <DoctorList />;
+      case 'doctors':
+        if (user.role === 'manager') return <ManagerDashboard defaultTab="doctors" />;
+        return <DoctorList />;
       case 'emergency': return <EmergencyServices />;
       case 'records': return <HealthRecords />;
       case 'profile': return <ProfilePage onNavigate={setActiveTab} />;

@@ -1,6 +1,8 @@
+import type { User } from "../types";
+
 // API configuration for custom backend
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+  import.meta.env.VITE_API_URL || "http://localhost:5001/api";
 
 interface ApiResponse<T = any> {
   data?: T;
@@ -16,22 +18,7 @@ interface AuthResponse {
 
 interface UserResponse {
   user: User;
-}
-
-interface User {
-  id: string;
-  email: string;
-  name: string;
-  phone?: string;
-  age?: number;
-  gender?: string;
-  language?: string;
-  location?: string;
-  role: "customer" | "doctor" | "manager";
-  avatar_url?: string;
-  created_at: string;
-  updated_at?: string;
-  doctor_profile?: any;
+  message?: string;
 }
 
 class ApiClient {
@@ -161,8 +148,15 @@ export const authAPI = {
     return apiClient.get<UserResponse>("/auth/me");
   },
 
-  updateProfile: async (userData: any) => {
-    return apiClient.put("/auth/profile", userData);
+  updateProfile: async (userData: Partial<User>) => {
+    return apiClient.put<UserResponse>("/auth/profile", userData);
+  },
+
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    return apiClient.post<{ message: string }>("/auth/change-password", {
+      currentPassword,
+      newPassword,
+    });
   },
 };
 
@@ -175,19 +169,29 @@ export const appointmentsAPI = {
     symptoms?: string[];
     customer_id?: string;
   }) => {
-    return apiClient.post("/appointments", appointmentData);
+    return apiClient.post<any>("/appointments", appointmentData);
   },
 
   getAll: async () => {
-    return apiClient.get("/appointments");
+    return apiClient.get<any>("/appointments");
   },
 
   getById: async (id: string) => {
-    return apiClient.get(`/appointments/${id}`);
+    return apiClient.get<any>(`/appointments/${id}`);
   },
 
-  update: async (id: string, data: { status?: string; notes?: string }) => {
-    return apiClient.patch(`/appointments/${id}`, data);
+  update: async (
+    id: string,
+    data: {
+      status?: string;
+      notes?: string;
+      diagnosis?: string;
+      prescription?: string;
+      rating?: number;
+      feedback?: string;
+    }
+  ) => {
+    return apiClient.patch<any>(`/appointments/${id}`, data);
   },
 
   cancel: async (id: string) => {
@@ -206,28 +210,44 @@ export const doctorsAPI = {
       queryParams.append("specialization", params.specialization);
     }
     const queryString = queryParams.toString();
-    return apiClient.get(`/doctors${queryString ? `?${queryString}` : ""}`);
+    return apiClient.get<any>(`/doctors${queryString ? `?${queryString}` : ""}`);
   },
 
   getById: async (id: string) => {
-    return apiClient.get(`/doctors/${id}`);
+    return apiClient.get<any>(`/doctors/${id}`);
   },
 
   create: async (doctorData: {
     name: string;
+    email?: string;
+    password?: string;
+    phone?: string;
+    location?: string;
     specialization: string;
-    experience?: string;
+    experience?: string | number;
     languages?: string[];
     consultation_fee?: number;
+    license_number?: string;
+    bio?: string;
+    available?: boolean;
   }) => {
-    return apiClient.post("/doctors", doctorData);
+    return apiClient.post<any>("/doctors", doctorData);
   },
 
   update: async (
     id: string,
-    data: { available?: boolean; rating?: number }
+    data: {
+      available?: boolean;
+      rating?: number;
+      specialization?: string;
+      experience?: string | number;
+      consultation_fee?: number;
+      bio?: string;
+      languages?: string[];
+      verified?: boolean;
+    }
   ) => {
-    return apiClient.put(`/doctors/${id}`, data);
+    return apiClient.patch<any>(`/doctors/${id}`, data);
   },
 
   delete: async (id: string) => {
@@ -298,6 +318,24 @@ export const healthRecordsAPI = {
   delete: async (id: string) => apiClient.delete(`/health-records/${id}`),
 
   extractInfo: async (id: string) => apiClient.get<any>(`/health-records/${id}/extract`),
+
+  fetchAttachmentBlob: async (filename: string): Promise<{ url?: string; error?: string }> => {
+    const safeName = filename.replace(/\\/g, '/').split('/').pop() || filename;
+    const token = localStorage.getItem('auth_token');
+    try {
+      const response = await fetch(`${API_BASE_URL}/health-records/file/${encodeURIComponent(safeName)}`, {
+        headers: { ...(token && { Authorization: `Bearer ${token}` }) },
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ error: 'File unavailable' }));
+        return { error: err.error || `HTTP ${response.status}` };
+      }
+      const blob = await response.blob();
+      return { url: URL.createObjectURL(blob) };
+    } catch {
+      return { error: 'Network error' };
+    }
+  },
 };
 
 // ABHA API

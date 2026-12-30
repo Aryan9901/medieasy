@@ -2,31 +2,33 @@ export interface User {
   id: string;
   email: string;
   name: string;
-  phone: string;
+  phone?: string;
   age?: number;
   gender?: "male" | "female" | "other";
-  language: string;
-  location: string;
+  language?: string;
+  location?: string;
   role: "customer" | "doctor" | "manager";
   avatar_url?: string;
   created_at: string;
-  updated_at: string;
+  updated_at?: string;
+  doctor_profile?: Record<string, unknown>;
 }
 
 export interface Doctor extends User {
   role: "doctor";
   specialization: string;
-  experience: number;
+  experience: number | string;
   languages: string[];
-  availability: boolean;
+  availability?: boolean;
+  available?: boolean;
   rating: number;
   consultation_fee: number;
-  license_number: string;
+  license_number?: string;
   verified: boolean;
   bio?: string;
-  education: string[];
-  certifications: string[];
-  working_hours: {
+  education?: string[];
+  certifications?: string[];
+  working_hours?: {
     start: string;
     end: string;
     days: string[];
@@ -96,7 +98,7 @@ export interface HealthRecord {
     | 'other';
   title: string;
   description: string;
-  data: any;
+  data: Record<string, unknown>;
   attachments?: string[];
   doctor_name?: string;
   consultation_date?: string;
