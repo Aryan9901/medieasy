@@ -31,7 +31,9 @@ const allowedOrigin = (origin, callback) => {
   }
   const allowed = process.env.FRONTEND_URL || 'http://localhost:5173';
   if (origin === allowed) return callback(null, true);
-  callback(new Error(`CORS: origin ${origin} not allowed`));
+  const err = new Error(`CORS: origin ${origin} not allowed`);
+  err.status = 403;
+  callback(err);
 };
 
 app.use(cors({
@@ -44,8 +46,10 @@ app.use(cors({
 // Rate limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 100,
-  message: 'Too many requests from this IP, please try again later.'
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests from this IP, please try again later.' }
 });
 app.use(limiter);
 
@@ -93,6 +97,15 @@ app.use((error, req, res, next) => {
   console.error('Unhandled error:', error);
   if (error.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Invalid JSON payload' });
+  }
+  if (error.status === 403) {
+    return res.status(403).json({ error: error.message || 'Forbidden' });
+  }
+  if (error.name === 'MulterError') {
+    return res.status(400).json({ error: error.message || 'File upload error' });
+  }
+  if (error.message && error.message.includes('is not allowed')) {
+    return res.status(400).json({ error: error.message });
   }
   res.status(500).json({
     error: 'Internal server error',

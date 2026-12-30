@@ -257,6 +257,146 @@ describe('GET /api/doctors', () => {
   });
 });
 
+// ── Doctor CRUD (Manager) & Appointments Authz ────────────────────────────
+describe('Doctor CRUD & Appointments API', () => {
+  let managerToken = '';
+  let doctorId = '';
+  let appointmentId = '';
+  let otherUserToken = '';
+
+  beforeAll(async () => {
+    const db = require('../config/database');
+    const AuthUtils = require('../utils/auth');
+    const crypto = require('crypto');
+
+    const mgrId = crypto.randomBytes(16).toString('hex');
+    const pwHash = await AuthUtils.hashPassword('Manager@1234');
+    await db.run(
+      `INSERT INTO users (id, email, password_hash, name, role, is_active)
+       VALUES (?, ?, ?, ?, 'manager', 1)`,
+      [mgrId, `mgr_${Date.now()}@test.com`, pwHash, 'Test Manager']
+    );
+    managerToken = AuthUtils.generateToken({ userId: mgrId, email: 'mgr@test.com', role: 'manager' });
+    await AuthUtils.createSession(mgrId, managerToken);
+
+    const otherRes = await request(app)
+      .post('/api/auth/signup')
+      .send({ email: `other_${Date.now()}@test.com`, password: 'Test@1234', name: 'Other User' });
+    otherUserToken = otherRes.body.token;
+  });
+
+  it('POST /api/doctors — rejects non-manager with 403', async () => {
+    const res = await request(app)
+      .post('/api/doctors')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ name: 'Dr. Blocked', specialization: 'General' });
+    expect(res.status).toBe(403);
+  });
+
+  it('POST /api/doctors — manager creates a doctor in DB', async () => {
+    const res = await request(app)
+      .post('/api/doctors')
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({
+        name: 'Dr. Jest Test',
+        specialization: 'Cardiology',
+        experience: 10,
+        consultation_fee: 700,
+        languages: ['en', 'hi'],
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.data.id).toBeTruthy();
+    expect(res.body.data.available).toBe(true);
+    doctorId = res.body.data.id;
+  });
+
+  it('PATCH /api/doctors/:id — manager updates availability', async () => {
+    const res = await request(app)
+      .patch(`/api/doctors/${doctorId}`)
+      .set('Authorization', `Bearer ${managerToken}`)
+      .send({ available: false, consultation_fee: 800 });
+    expect(res.status).toBe(200);
+    expect(res.body.data.available).toBe(false);
+    expect(res.body.data.consultation_fee).toBe(800);
+  });
+
+  it('POST /api/appointments — books an appointment with valid doctor', async () => {
+    const res = await request(app)
+      .post('/api/appointments')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        doctor_id: doctorId,
+        scheduled_at: '2027-01-10T10:00:00.000Z',
+        symptoms: ['fever', 'cough'],
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.data.meeting_link).toBeTruthy();
+    expect(res.body.data.symptoms).toEqual(['fever', 'cough']);
+    appointmentId = res.body.data.id;
+  });
+
+  it('PATCH /api/appointments/:id — blocks unrelated user with 403', async () => {
+    const res = await request(app)
+      .patch(`/api/appointments/${appointmentId}`)
+      .set('Authorization', `Bearer ${otherUserToken}`)
+      .send({ status: 'completed' });
+    expect(res.status).toBe(403);
+  });
+
+  it('PATCH /api/appointments/:id — customer can cancel own appointment', async () => {
+    const res = await request(app)
+      .patch(`/api/appointments/${appointmentId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ status: 'cancelled' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('cancelled');
+  });
+
+  it('DELETE /api/doctors/:id — manager deletes doctor from DB', async () => {
+    const res = await request(app)
+      .delete(`/api/doctors/${doctorId}`)
+      .set('Authorization', `Bearer ${managerToken}`);
+    expect(res.status).toBe(200);
+  });
+});
+
+// ── Diagnosis Route ───────────────────────────────────────────────────────
+describe('POST /api/getDiagnosis', () => {
+  it('returns 400 when symptoms are empty', async () => {
+    const res = await request(app).post('/api/getDiagnosis').send({ age: 30, gender: 'male', symptoms: '' });
+    expect(res.status).toBe(400);
+  });
+
+  it('returns structured diagnosis even without HF_API_KEY', async () => {
+    const res = await request(app)
+      .post('/api/getDiagnosis')
+      .send({ age: 30, gender: 'male', symptoms: 'fever, cough' });
+    expect(res.status).toBe(200);
+    expect(res.body.diagnosis).toBeTruthy();
+    expect(Array.isArray(res.body.diagnosis.possibleConditions)).toBe(true);
+    expect(Array.isArray(res.body.diagnosis.recommendations)).toBe(true);
+  });
+});
+
+// ── Change Password ───────────────────────────────────────────────────────
+describe('POST /api/auth/change-password', () => {
+  it('rejects wrong current password with 401', async () => {
+    const res = await request(app)
+      .post('/api/auth/change-password')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ currentPassword: 'WrongPassword', newPassword: 'NewPassword123' });
+    expect(res.status).toBe(401);
+  });
+
+  it('updates password with valid current password', async () => {
+    const res = await request(app)
+      .post('/api/auth/change-password')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ currentPassword: 'Test@1234', newPassword: 'NewPassword123' });
+    expect(res.status).toBe(200);
+  });
+});
+
 // ── Cleanup ───────────────────────────────────────────────────────────────
 afterAll(() => {
   if (fs.existsSync(process.env.DB_PATH)) fs.unlinkSync(process.env.DB_PATH);

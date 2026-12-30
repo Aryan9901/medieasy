@@ -63,16 +63,40 @@ function getGenAI() {
   return genAI;
 }
 
+function buildFallbackExtraction(record) {
+  const data = record.data && typeof record.data === "object" ? record.data : {};
+  const medications = Array.isArray(data.medications)
+    ? data.medications.map(String)
+    : data.medication
+      ? [String(data.medication)]
+      : [];
+  const vitals = {};
+  const vitalKeys = ["bp", "blood_pressure", "heart_rate", "pulse", "temperature", "spo2", "hemoglobin", "wbc", "platelets", "rbc", "glucose", "sugar", "weight", "rate"];
+  for (const [k, v] of Object.entries(data)) {
+    if (vitalKeys.some((vk) => k.toLowerCase().includes(vk)) && v !== null && v !== undefined) {
+      vitals[k] = String(v);
+    }
+  }
+  const keyFindings = Object.entries(data)
+    .filter(([k, v]) => !Array.isArray(v) && typeof v !== "object" && v !== null && k !== "raw")
+    .slice(0, 6)
+    .map(([k, v]) => `${k.replace(/_/g, " ")}: ${String(v)}`);
+
+  return {
+    summary: record.description || `${record.type?.replace(/_/g, " ") || "Health"} record: ${record.title}. Review recorded values and consult your doctor for clinical interpretation.`,
+    conditions: Array.isArray(data.conditions) ? data.conditions.map(String) : data.diagnosis ? [String(data.diagnosis)] : [],
+    medications,
+    vitals,
+    followUp: data.followUp || data.follow_up || null,
+    severity: "low",
+    keyFindings,
+  };
+}
+
 async function extractHealthInfo(record) {
   const ai = getGenAI();
   if (!ai) {
-    return {
-      summary: "AI extraction unavailable – configure GOOGLE_AI_API_KEY.",
-      conditions: [],
-      medications: [],
-      vitals: {},
-      followUp: null,
-    };
+    return buildFallbackExtraction(record);
   }
 
   const model = ai.getGenerativeModel({ model: "gemini-1.5-flash" });
@@ -104,19 +128,11 @@ Return exactly this JSON structure (no markdown, no extra text):
     const result = await model.generateContent(prompt);
     const text = result.response.text().trim();
     // Strip any markdown code fences if model adds them
-    const clean = text.replace(/^```[a-z]*\n?/, "").replace(/\n?```$/, "");
+    const clean = text.replace(/^```[a-z]*\n?/i, "").replace(/\n?```$/i, "").trim();
     return JSON.parse(clean);
   } catch (err) {
     console.error("Gemini extraction error:", err.message);
-    return {
-      summary: record.description || "No description available.",
-      conditions: [],
-      medications: [],
-      vitals: {},
-      followUp: null,
-      severity: "low",
-      keyFindings: [],
-    };
+    return buildFallbackExtraction(record);
   }
 }
 
@@ -153,9 +169,9 @@ router.post(
         return res.status(400).json({ error: "Invalid record type" });
       }
 
-      // Collect uploaded file paths
+      // Collect uploaded file paths (always forward slashes)
       const attachments = (req.files || []).map((f) =>
-        path.join("uploads", f.filename)
+        `uploads/${f.filename}`
       );
 
       let parsedData = {};
@@ -230,13 +246,17 @@ router.get("/", authenticateToken, async (req, res) => {
 
     const records = await db.all(query, params);
 
-    // Count total for pagination
+    // Count total for pagination (apply both type and search filters)
     let countQuery =
       "SELECT COUNT(*) as total FROM health_records WHERE customer_id = ?";
     const countParams = [req.user.id];
     if (type) {
       countQuery += " AND type = ?";
       countParams.push(type);
+    }
+    if (search) {
+      countQuery += " AND (title LIKE ? OR description LIKE ?)";
+      countParams.push(`%${search}%`, `%${search}%`);
     }
     const { total } = await db.get(countQuery, countParams);
 
@@ -284,11 +304,28 @@ router.put(
       );
       if (!existing) return res.status(404).json({ error: "Record not found" });
 
-      const { title, description, data } = req.body;
+      const { title, description, data, type } = req.body;
 
       const updates = [];
       const params = [];
 
+      if (type !== undefined) {
+        const VALID_TYPES = [
+          "consultation",
+          "symptom_check",
+          "prescription",
+          "lab_report",
+          "vaccination",
+          "imaging",
+          "discharge_summary",
+          "other",
+        ];
+        if (!VALID_TYPES.includes(type)) {
+          return res.status(400).json({ error: "Invalid record type" });
+        }
+        updates.push("type = ?");
+        params.push(type);
+      }
       if (title) {
         updates.push("title = ?");
         params.push(title);
@@ -311,12 +348,8 @@ router.put(
 
       // Merge new uploads with existing attachments
       if (req.files && req.files.length > 0) {
-        const existingAttachments = JSON.parse(
-          existing.attachments || "[]"
-        );
-        const newAttachments = req.files.map((f) =>
-          path.join("uploads", f.filename)
-        );
+        const existingAttachments = safeParseJSON(existing.attachments, []);
+        const newAttachments = req.files.map((f) => `uploads/${f.filename}`);
         updates.push("attachments = ?");
         params.push(
           JSON.stringify([...existingAttachments, ...newAttachments])
@@ -358,10 +391,11 @@ router.delete("/:id", authenticateToken, async (req, res) => {
     );
     if (!record) return res.status(404).json({ error: "Record not found" });
 
-    // Delete uploaded files from disk
-    const attachments = JSON.parse(record.attachments || "[]");
+    // Delete uploaded files from disk (stay strictly inside UPLOAD_DIR)
+    const attachments = safeParseJSON(record.attachments, []);
     for (const att of attachments) {
-      const full = path.join(__dirname, "../../../", att);
+      const safeName = path.basename(String(att).replace(/\\/g, "/"));
+      const full = path.join(UPLOAD_DIR, safeName);
       if (fs.existsSync(full)) fs.unlinkSync(full);
     }
 
@@ -398,14 +432,30 @@ router.get("/:id/extract", authenticateToken, async (req, res) => {
   }
 });
 
-// ─── Serve uploaded files ──────────────────────────────────────────────────
-router.get("/file/:filename", authenticateToken, (req, res) => {
-  const filename = path.basename(req.params.filename); // prevent path traversal
-  const filePath = path.join(UPLOAD_DIR, filename);
-  if (!fs.existsSync(filePath)) {
-    return res.status(404).json({ error: "File not found" });
+// ─── Serve uploaded files (authenticated + ownership check) ───────────────
+router.get("/file/:filename", authenticateToken, async (req, res) => {
+  try {
+    const filename = path.basename(req.params.filename); // prevent path traversal
+    const filePath = path.join(UPLOAD_DIR, filename);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: "File not found" });
+    }
+
+    if (req.user.role !== "manager") {
+      const ownerRecord = await db.get(
+        "SELECT id FROM health_records WHERE customer_id = ? AND attachments LIKE ?",
+        [req.user.id, `%${filename}%`]
+      );
+      if (!ownerRecord) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+    }
+
+    res.sendFile(filePath);
+  } catch (err) {
+    console.error("Serve file error:", err);
+    res.status(500).json({ error: "Failed to retrieve file" });
   }
-  res.sendFile(filePath);
 });
 
 // ─── Helper ───────────────────────────────────────────────────────────────

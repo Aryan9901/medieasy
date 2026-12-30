@@ -21,7 +21,7 @@ const authenticateToken = async (req, res, next) => {
        FROM user_sessions us
        JOIN users u ON us.user_id = u.id
        WHERE us.token_hash = ?
-         AND us.expires_at > datetime('now')
+         AND datetime(us.expires_at) > datetime('now')
          AND u.is_active = 1`,
       [tokenHash]
     );
@@ -72,7 +72,7 @@ const optionalAuth = async (req, res, next) => {
       `SELECT u.id, u.email, u.role, u.name
        FROM user_sessions us
        JOIN users u ON us.user_id = u.id
-       WHERE us.token_hash = ? AND us.expires_at > datetime('now')`,
+       WHERE us.token_hash = ? AND datetime(us.expires_at) > datetime('now') AND u.is_active = 1`,
       [tokenHash]
     );
 

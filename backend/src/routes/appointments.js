@@ -22,13 +22,23 @@ function createJitsiLink(meetingId) {
   return `https://meet.jit.si/${meetingId}#config.prejoinPageEnabled=false&config.requireDisplayName=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false`;
 }
 
+function safeParseArray(value) {
+  if (Array.isArray(value)) return value;
+  try {
+    const parsed = JSON.parse(value || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Create a new appointment
  * POST /api/appointments
  */
 router.post("/", authenticateToken, async (req, res) => {
   try {
-    const { doctor_id, scheduled_at, notes, symptoms } = req.body;
+    const { doctor_id, scheduled_at, notes, symptoms, customer_id } = req.body;
 
     // Validate required fields
     if (!doctor_id || !scheduled_at) {
@@ -61,13 +71,17 @@ router.post("/", authenticateToken, async (req, res) => {
       ? JSON.stringify(symptoms)
       : "[]";
 
+    // Allow managers to schedule for a specific customer, otherwise use current user
+    const targetCustomerId =
+      req.user.role === "manager" && customer_id ? customer_id : req.user.id;
+
     // Insert appointment into database
     await db.run(
       `INSERT INTO consultations (id, customer_id, doctor_id, type, status, scheduled_at, duration, symptoms, notes, meeting_link)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         consultationId,
-        req.user.id,
+        targetCustomerId,
         doctor_id,
         "video",
         "scheduled",
@@ -94,7 +108,7 @@ router.post("/", authenticateToken, async (req, res) => {
     // Prepare response data
     const responseData = {
       ...appointment,
-      symptoms: JSON.parse(appointment.symptoms || "[]"),
+      symptoms: safeParseArray(appointment.symptoms),
     };
 
     res.status(201).json({
@@ -105,7 +119,7 @@ router.post("/", authenticateToken, async (req, res) => {
     console.error("Error creating appointment:", error);
     res.status(500).json({
       error: "Failed to create appointment",
-      details: error.message,
+      ...(process.env.NODE_ENV === "development" && { details: error.message }),
     });
   }
 });
@@ -150,7 +164,7 @@ router.get("/", authenticateToken, async (req, res) => {
     // Parse JSON fields
     const userAppointments = appointments.map((apt) => ({
       ...apt,
-      symptoms: JSON.parse(apt.symptoms || "[]"),
+      symptoms: safeParseArray(apt.symptoms),
     }));
 
     res.json({
@@ -203,7 +217,7 @@ router.get("/:id", authenticateToken, async (req, res) => {
     // Parse JSON fields
     const responseData = {
       ...appointment,
-      symptoms: JSON.parse(appointment.symptoms || "[]"),
+      symptoms: safeParseArray(appointment.symptoms),
     };
 
     res.json({
@@ -224,7 +238,7 @@ router.get("/:id", authenticateToken, async (req, res) => {
 router.patch("/:id", authenticateToken, async (req, res) => {
   try {
     const { id } = req.params;
-    const { status, notes } = req.body;
+    const { status, notes, diagnosis, prescription, rating, feedback } = req.body;
 
     // Check if appointment exists
     const appointment = await db.get(
@@ -238,17 +252,64 @@ router.patch("/:id", authenticateToken, async (req, res) => {
       });
     }
 
+    // Verify ownership/role authorization
+    const userId = req.user.id;
+    const hasAccess =
+      appointment.doctor_id === userId ||
+      appointment.customer_id === userId ||
+      req.user.role === "manager";
+
+    if (!hasAccess) {
+      return res.status(403).json({
+        error: "Access denied",
+      });
+    }
+
+    const VALID_STATUSES = ["scheduled", "ongoing", "completed", "cancelled"];
     // Build update query dynamically
     const updates = [];
     const params = [];
 
-    if (status) {
+    if (status !== undefined) {
+      if (!VALID_STATUSES.includes(status)) {
+        return res.status(400).json({ error: "Invalid appointment status" });
+      }
+      // Customers can only cancel their own appointments
+      if (req.user.role === "customer" && status !== "cancelled") {
+        return res.status(403).json({ error: "Only doctors or managers can set this status" });
+      }
       updates.push("status = ?");
       params.push(status);
     }
     if (notes !== undefined) {
       updates.push("notes = ?");
       params.push(notes);
+    }
+    if (diagnosis !== undefined) {
+      if (req.user.role === "customer") {
+        return res.status(403).json({ error: "Only doctors or managers can update diagnosis" });
+      }
+      updates.push("diagnosis = ?");
+      params.push(diagnosis);
+    }
+    if (prescription !== undefined) {
+      if (req.user.role === "customer") {
+        return res.status(403).json({ error: "Only doctors or managers can update prescription" });
+      }
+      updates.push("prescription = ?");
+      params.push(prescription);
+    }
+    if (rating !== undefined) {
+      const ratingNum = Number(rating);
+      if (!Number.isInteger(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+        return res.status(400).json({ error: "Rating must be an integer between 1 and 5" });
+      }
+      updates.push("rating = ?");
+      params.push(ratingNum);
+    }
+    if (feedback !== undefined) {
+      updates.push("feedback = ?");
+      params.push(feedback);
     }
 
     if (updates.length === 0) {
@@ -280,7 +341,7 @@ router.patch("/:id", authenticateToken, async (req, res) => {
       message: "Appointment updated successfully",
       data: {
         ...updatedAppointment,
-        symptoms: JSON.parse(updatedAppointment.symptoms || "[]"),
+        symptoms: safeParseArray(updatedAppointment.symptoms),
       },
     });
   } catch (error) {

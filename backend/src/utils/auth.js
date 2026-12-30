@@ -39,7 +39,7 @@ class AuthUtils {
       tokenHash,
       expiresAt.toISOString(),
     ]);
-    return { id: result.lastID };
+    return { id: result.id };
   }
 
   // ✅ Invalidate one session
@@ -58,7 +58,7 @@ class AuthUtils {
   // ✅ Clean expired sessions
   static async cleanExpiredSessions() {
     const query =
-      "DELETE FROM user_sessions WHERE expires_at < datetime('now')";
+      "DELETE FROM user_sessions WHERE datetime(expires_at) < datetime('now')";
     await db.run(query);
   }
 

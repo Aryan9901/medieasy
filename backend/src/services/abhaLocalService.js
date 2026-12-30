@@ -97,7 +97,8 @@ async function sendOtp(userId, mobile, purpose = "register") {
 // A mobile number maps to exactly ONE ABHA — same as real ABDM behaviour.
 async function verifyOtpAndRegister(userId, txnId, otp, profileData = {}) {
   const entry = getOtp(txnId);
-  if (!entry)              throw new Error("OTP expired or invalid transaction ID");
+  if (!entry)                    throw new Error("OTP expired or invalid transaction ID");
+  if (entry.userId !== userId)   throw new Error("OTP transaction does not belong to this user");
   if (entry.otp !== String(otp)) throw new Error("Incorrect OTP");
 
   otpStore.delete(txnId);
@@ -169,13 +170,24 @@ async function linkAbha(userId, { abhaNumber, abhaAddress, name, mobile }) {
     "SELECT * FROM abha_profiles WHERE user_id=?", [userId]
   );
 
-  // Check if claimed by another user
-  const claimed = await db.get(
-    `SELECT user_id FROM abha_profiles
-     WHERE (abha_number=? OR abha_address=?) AND user_id != ?`,
-    [abhaNumber || "", abhaAddress || "", userId]
-  );
-  if (claimed) throw new Error("This ABHA is already linked to another account");
+  // Check if claimed by another user (build dynamically only for supplied fields)
+  const claimClauses = [];
+  const claimParams = [];
+  if (abhaNumber && String(abhaNumber).trim()) {
+    claimClauses.push("abha_number=?");
+    claimParams.push(String(abhaNumber).trim());
+  }
+  if (abhaAddress && String(abhaAddress).trim()) {
+    claimClauses.push("abha_address=?");
+    claimParams.push(String(abhaAddress).trim());
+  }
+  if (claimClauses.length > 0) {
+    const claimed = await db.get(
+      `SELECT user_id FROM abha_profiles WHERE (${claimClauses.join(" OR ")}) AND user_id != ?`,
+      [...claimParams, userId]
+    );
+    if (claimed) throw new Error("This ABHA is already linked to another account");
+  }
 
   const user = await db.get("SELECT name, phone FROM users WHERE id=?", [userId]);
   const cleanMobile = mobile ? String(mobile).replace(/\D/g, "").slice(-10) : user?.phone || null;
@@ -212,14 +224,25 @@ async function linkAbha(userId, { abhaNumber, abhaAddress, name, mobile }) {
   return { message: "ABHA linked successfully", profile: sanitize(profile) };
 }
 
-// ─── Get profile ──────────────────────────────────────────────────────────
+// ─── Get profile (normalized camelCase matching sanitize()) ───────────────
 async function getProfile(userId) {
   const profile = await db.get(
     "SELECT * FROM abha_profiles WHERE user_id=? ORDER BY linked_at DESC LIMIT 1",
     [userId]
   );
   if (!profile) return null;
-  return { ...profile, raw_profile: safeJSON(profile.raw_profile, {}) };
+  return {
+    ...sanitize(profile),
+    // Also preserve snake_case aliases for backward compatibility
+    abha_number: profile.abha_number,
+    abha_address: profile.abha_address,
+    date_of_birth: profile.date_of_birth,
+    state_name: profile.state_name,
+    district_name: profile.district_name,
+    verification_mode: profile.verification_mode || "local",
+    linked_at: profile.linked_at,
+    raw_profile: safeJSON(profile.raw_profile, {}),
+  };
 }
 
 // ─── Raise consent ────────────────────────────────────────────────────────
@@ -294,6 +317,12 @@ async function getEventHistory(userId, limit = 20) {
 // ─── Internal: auto-consent after ABHA creation ───────────────────────────
 async function _autoConsent(userId, abhaAddress) {
   try {
+    const existing = await db.get(
+      "SELECT id FROM abha_consents WHERE user_id=? AND status IN ('REQUESTED','GRANTED') LIMIT 1",
+      [userId]
+    );
+    if (existing) return;
+
     const from      = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const to        = new Date().toISOString().slice(0, 10);
     const consentId = newId();
