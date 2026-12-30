@@ -102,7 +102,7 @@ const DoctorList: React.FC = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
+    <div className="space-y-6">{/* Container provided by App.tsx */}
       <div className="text-center mb-8">
         <div className="bg-blue-600 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
           <Users className="text-white" size={32} />
@@ -119,11 +119,10 @@ const DoctorList: React.FC = () => {
             <button
               key={f}
               onClick={() => setFilter(f)}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                filter === f
+              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${filter === f
                   ? "bg-white text-blue-600 shadow-sm"
                   : "text-gray-600 hover:text-gray-900"
-              }`}
+                }`}
             >
               {f === "all" ? "All Doctors" : "Available Now"}
             </button>
@@ -190,11 +189,10 @@ const DoctorList: React.FC = () => {
                   </div>
 
                   <span
-                    className={`inline-block px-2 py-1 rounded-full text-xs font-medium mb-4 ${
-                      doctor.availability
+                    className={`inline-block px-2 py-1 rounded-full text-xs font-medium mb-4 ${doctor.availability
                         ? "bg-green-100 text-green-700"
                         : "bg-red-100 text-red-700"
-                    }`}
+                      }`}
                   >
                     {doctor.availability ? "Available" : "Unavailable"}
                   </span>

@@ -1,12 +1,20 @@
 /**
  * L1 Tests — Health Records Component
- * Tests rendering, search bar, filter, and upload modal trigger.
+ * Tests rendering, search bar, filter, upload modal, and ABHA setup CTA.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import HealthRecords from '../components/health/HealthRecords';
+
+// Mock useAuth — HealthRecords now uses it for user.name in ABHA setup
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({
+    user: { id: 'u1', name: 'Arjun Kumar', email: 'arjun@patient.com', role: 'customer' },
+    loading: false,
+  }),
+}));
 
 // Mock API calls
 vi.mock('../lib/supabase', () => ({
@@ -42,9 +50,14 @@ vi.mock('../lib/supabase', () => ({
     extractInfo: vi.fn(),
   },
   abhaAPI: {
-    getProfile: vi.fn().mockResolvedValue({ error: 'No ABHA profile linked to this account' }),
-    getConsents: vi.fn().mockResolvedValue({ data: { data: [] } }),
-    getRecords: vi.fn().mockResolvedValue({ data: { data: [] } }),
+    getProfile:    vi.fn().mockResolvedValue({ error: 'No ABHA profile' }),
+    getConsents:   vi.fn().mockResolvedValue({ data: { data: [] } }),
+    getRecords:    vi.fn().mockResolvedValue({ data: { data: [] } }),
+    requestConsent: vi.fn().mockResolvedValue({ data: {} }),
+    sendOtp:       vi.fn(),
+    verifyOtp:     vi.fn(),
+    link:          vi.fn(),
+    fetchHealthInfo: vi.fn(),
   },
 }));
 
@@ -52,17 +65,27 @@ const renderComponent = () =>
   render(<BrowserRouter><HealthRecords /></BrowserRouter>);
 
 describe('HealthRecords', () => {
-  it('renders the upload button', async () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+
+  it('renders the Upload Record button', async () => {
     renderComponent();
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /upload record/i })).toBeInTheDocument();
     });
   });
 
-  it('renders ABHA Sync button', async () => {
+  it('renders ABHA setup section when no profile linked', async () => {
     renderComponent();
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /abha sync/i })).toBeInTheDocument();
+      // ABHA Identity heading is always visible
+      expect(screen.getByText(/ABHA Health Identity/i)).toBeInTheDocument();
+    });
+  });
+
+  it('shows Setup ABHA button when no profile linked', async () => {
+    renderComponent();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /setup abha/i })).toBeInTheDocument();
     });
   });
 
@@ -90,13 +113,21 @@ describe('HealthRecords', () => {
     });
   });
 
+  it('opens ABHA setup wizard when Setup ABHA is clicked', async () => {
+    renderComponent();
+    await waitFor(() => screen.getByRole('button', { name: /setup abha/i }));
+    fireEvent.click(screen.getByRole('button', { name: /setup abha/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/create new abha/i)).toBeInTheDocument();
+    });
+  });
+
   it('filters records by search term', async () => {
     renderComponent();
     await waitFor(() => screen.getByPlaceholderText(/search records/i));
     fireEvent.change(screen.getByPlaceholderText(/search records/i), {
       target: { value: 'Blood' },
     });
-    // Search triggers a debounced API call — just verify input updates
     expect(screen.getByPlaceholderText(/search records/i)).toHaveValue('Blood');
   });
 });

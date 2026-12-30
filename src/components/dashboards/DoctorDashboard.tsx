@@ -149,9 +149,8 @@ const DoctorDashboard: React.FC = () => {
               {loadingAppointments
                 ? "Loading appointments..."
                 : todayAppointments.length === 0
-                ? "No appointments scheduled for today."
-                : `You have ${todayAppointments.length} appointment${
-                    todayAppointments.length !== 1 ? "s" : ""
+                  ? "No appointments scheduled for today."
+                  : `You have ${todayAppointments.length} appointment${todayAppointments.length !== 1 ? "s" : ""
                   } scheduled for today.`}
             </p>
           </div>
@@ -224,11 +223,10 @@ const DoctorDashboard: React.FC = () => {
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center space-x-4">
                     <div
-                      className={`p-2 rounded-full ${
-                        appointment.status === "ongoing"
+                      className={`p-2 rounded-full ${appointment.status === "ongoing"
                           ? "bg-green-100"
                           : "bg-blue-100"
-                      }`}
+                        }`}
                     >
                       <Video
                         className={
@@ -262,11 +260,10 @@ const DoctorDashboard: React.FC = () => {
                     </div>
                   </div>
                   <span
-                    className={`px-3 py-1 rounded-full text-xs font-medium ${
-                      appointment.status === "ongoing"
+                    className={`px-3 py-1 rounded-full text-xs font-medium ${appointment.status === "ongoing"
                         ? "bg-green-100 text-green-800"
                         : "bg-blue-100 text-blue-800"
-                    }`}
+                      }`}
                   >
                     {appointment.status}
                   </span>
@@ -455,11 +452,10 @@ const DoctorDashboard: React.FC = () => {
                     </div>
                   </div>
                   <span
-                    className={`px-3 py-1 rounded-full text-xs font-medium ${
-                      appointment.status === "ongoing"
+                    className={`px-3 py-1 rounded-full text-xs font-medium ${appointment.status === "ongoing"
                         ? "bg-green-100 text-green-800"
                         : "bg-blue-100 text-blue-800"
-                    }`}
+                      }`}
                   >
                     {appointment.status}
                   </span>
@@ -607,7 +603,7 @@ const DoctorDashboard: React.FC = () => {
   );
 
   return (
-    <div className="max-w-7xl mx-auto p-6">
+    <div className="space-y-6">{/* Container provided by App.tsx */}
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900 mb-2">
@@ -629,11 +625,10 @@ const DoctorDashboard: React.FC = () => {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center space-x-2 py-2 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === tab.id
+                className={`flex items-center space-x-2 py-2 px-1 border-b-2 font-medium text-sm ${activeTab === tab.id
                     ? "border-blue-500 text-blue-600"
                     : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-                }`}
+                  }`}
               >
                 <Icon size={16} />
                 <span>{tab.label}</span>

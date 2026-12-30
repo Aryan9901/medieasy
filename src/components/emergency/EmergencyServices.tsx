@@ -1,11 +1,11 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
-import { 
-  AlertTriangle, 
-  Phone, 
-  MapPin, 
-  Heart, 
+import {
+  AlertTriangle,
+  Phone,
+  MapPin,
+  Heart,
   Truck,
   Shield,
   Users
@@ -77,7 +77,7 @@ const EmergencyServices: React.FC = () => {
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
+    <div className="space-y-6">{/* Container provided by App.tsx */}
       <div className="text-center mb-8">
         <div className="bg-red-600 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
           <AlertTriangle className="text-white" size={32} />
@@ -137,7 +137,7 @@ const EmergencyServices: React.FC = () => {
             Nearby Hospitals
           </h2>
         </div>
-        
+
         <div className="space-y-4">
           {nearbyHospitals.map((hospital, index) => (
             <motion.div
@@ -176,7 +176,7 @@ const EmergencyServices: React.FC = () => {
             Emergency Tips
           </h2>
         </div>
-        
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <h3 className="font-medium text-gray-900 mb-2">Before Emergency Arrives:</h3>

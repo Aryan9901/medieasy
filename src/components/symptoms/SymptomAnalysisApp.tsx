@@ -24,8 +24,9 @@ const SymptomAnalysisApp: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 py-12 px-4">
-      <div className="container mx-auto flex flex-col items-center">
+    <div className="bg-gradient-to-br from-blue-50 via-cyan-50 to-teal-50 -mx-4 sm:-mx-6 lg:-mx-8 -my-6 lg:-my-8 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 min-h-[calc(100vh-64px)]">
+      {/* Negative margins to bleed out of container, then re-add padding */}
+      <div className="max-w-4xl mx-auto flex flex-col items-center">{/* Use consistent container */}
         {!analysis ? (
           <SymptomForm onSubmit={handleSubmit} isAnalyzing={isAnalyzing} />
         ) : (

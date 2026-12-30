@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import LandingPage from './components/landing/LandingPage';
@@ -9,84 +9,44 @@ import ManagerDashboard from './components/dashboards/ManagerDashboard';
 import Header from './components/layout/Header';
 import Sidebar from './components/layout/Sidebar';
 import Dashboard from './components/home/Dashboard';
-import SymptomChecker from './components/symptoms/SymptomChecker';
 import DoctorList from './components/doctors/DoctorList';
 import EmergencyServices from './components/emergency/EmergencyServices';
-import './lib/i18n';
 import SymptomAnalysisApp from './components/symptoms/SymptomAnalysisApp';
-
-const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <Navigate to="/" replace />;
-  }
-
-  return <>{children}</>;
-};
+import ProfilePage from './components/profile/ProfilePage';
+import HealthRecords from './components/health/HealthRecords';
+import './lib/i18n';
 
 const AppContent: React.FC = () => {
   const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState('home');
 
-  const renderDashboard = () => {
-    if (!user) return null;
-
-    switch (user.role) {
-      case 'customer':
-        return <CustomerDashboard />;
-      case 'doctor':
-        return <DoctorDashboard />;
-      case 'manager':
-        return <ManagerDashboard />;
-      default:
-        return <CustomerDashboard />;
-    }
-  };
+  // When user logs in, default tab depends on role
+  React.useEffect(() => {
+    if (user?.role === 'doctor') setActiveTab('dashboard');
+    if (user?.role === 'manager') setActiveTab('dashboard');
+    if (user?.role === 'customer') setActiveTab('home');
+  }, [user?.role]);
 
   const renderContent = () => {
+    if (!user) return <LandingPage />;
+
     switch (activeTab) {
-      case 'home':
-        return <Dashboard onNavigate={setActiveTab} />;
-      case 'symptoms':
-        return <SymptomAnalysisApp />;
-      case 'doctors':
-        return <DoctorList />;
-      case 'emergency':
-        return <EmergencyServices />;
-      case 'records':
-        return (
-          <div className="max-w-4xl mx-auto text-center py-20">
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">
-              Health Records
-            </h1>
-            <p className="text-gray-600">
-              View your consultation history and health records here.
-            </p>
-          </div>
-        );
-      case 'profile':
-        return (
-          <div className="max-w-4xl mx-auto text-center py-20">
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">
-              Profile Settings
-            </h1>
-            <p className="text-gray-600">
-              Manage your profile and preferences here.
-            </p>
-          </div>
-        );
-      default:
-        return <Dashboard onNavigate={setActiveTab} />;
+      case 'home': return <Dashboard onNavigate={setActiveTab} />;
+      case 'dashboard':
+        switch (user.role) {
+          case 'doctor': return <DoctorDashboard />;
+          case 'manager': return <ManagerDashboard />;
+          default: return <CustomerDashboard onNavigate={setActiveTab} />;
+        }
+      case 'appointments': return <CustomerDashboard defaultTab="appointments" onNavigate={setActiveTab} />;
+      case 'symptoms': return <SymptomAnalysisApp />;
+      case 'doctors': return <DoctorList />;
+      case 'emergency': return <EmergencyServices />;
+      case 'records': return <HealthRecords />;
+      case 'profile': return <ProfilePage onNavigate={setActiveTab} />;
+      case 'abha': return <ProfilePage defaultTab="abha" onNavigate={setActiveTab} />;
+      default: return <Dashboard onNavigate={setActiveTab} />;
     }
   };
 
@@ -95,33 +55,29 @@ const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Header onMenuClick={() => setSidebarOpen(true)} />
-      
-      <div className="flex">
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      <Header onMenuClick={() => setSidebarOpen(true)} onNavigate={setActiveTab} />
+
+      <div className="flex flex-1 overflow-hidden">
         <Sidebar
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={(tab) => { setActiveTab(tab); setSidebarOpen(false); }}
         />
-        
-        <main className="flex-1">
-          <Routes>
-            <Route path="/dashboard" element={renderDashboard()} />
-            <Route path="/app/*" element={renderContent()} />
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/QuickConsultant" element={<SymptomAnalysisApp />} />
-            <Route path="/EmergencyServices" element={<EmergencyServices />} />
-          </Routes>
+
+        <main className="flex-1 overflow-y-auto bg-gray-50">
+          <div className="container-wrapper">
+            {renderContent()}
+          </div>
         </main>
       </div>
 
-      {/* PWA Features */}
+      {/* PWA install prompt */}
       <div id="install-prompt" className="hidden fixed bottom-4 left-4 right-4 bg-blue-600 text-white p-4 rounded-lg shadow-lg z-50">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-semibold">Install Rural HealthCare</h3>
+            <h3 className="font-semibold">Install MediEasy</h3>
             <p className="text-sm opacity-90">Get quick access to healthcare services</p>
           </div>
           <button id="install-button" className="bg-white text-blue-600 px-4 py-2 rounded font-medium">
@@ -139,14 +95,11 @@ function App() {
       <Router>
         <div className="App">
           <AppContent />
-          <Toaster 
+          <Toaster
             position="top-right"
             toastOptions={{
               duration: 4000,
-              style: {
-                background: '#363636',
-                color: '#fff',
-              },
+              style: { background: '#363636', color: '#fff' },
             }}
           />
         </div>

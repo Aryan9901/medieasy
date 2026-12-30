@@ -1,10 +1,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion } from 'framer-motion';
-import { 
-  Stethoscope, 
-  Users, 
-  AlertTriangle, 
+import {
+  Stethoscope,
+  Users,
+  AlertTriangle,
   Heart,
   TrendingUp,
   Clock,
@@ -73,7 +73,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const { t } = useTranslation();
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8">
+    <div className="space-y-6">{/* Removed duplicate container wrapper - App.tsx provides it */}
       {/* Welcome Section */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -84,7 +84,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           {t('welcome')}
         </h1>
         <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-          Get instant AI-powered health advice, connect with qualified doctors, 
+          Get instant AI-powered health advice, connect with qualified doctors,
           and access emergency services - all designed for rural healthcare needs.
         </p>
       </motion.div>

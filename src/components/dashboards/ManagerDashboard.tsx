@@ -213,10 +213,9 @@ const ManagerDashboard: React.FC = () => {
         <div className="space-y-4">
           {recentActivities.map((activity) => (
             <div key={activity.id} className="flex items-center space-x-4 p-3 bg-gray-50 rounded-lg">
-              <div className={`p-2 rounded-full ${
-                activity.status === 'success' ? 'bg-green-100' :
-                activity.status === 'warning' ? 'bg-yellow-100' : 'bg-blue-100'
-              }`}>
+              <div className={`p-2 rounded-full ${activity.status === 'success' ? 'bg-green-100' :
+                  activity.status === 'warning' ? 'bg-yellow-100' : 'bg-blue-100'
+                }`}>
                 {activity.status === 'success' ? (
                   <CheckCircle className="text-green-600" size={16} />
                 ) : activity.status === 'warning' ? (
@@ -269,9 +268,8 @@ const ManagerDashboard: React.FC = () => {
                       <p className="text-sm text-gray-600">{formatDate(appointment.scheduled_at)}</p>
                     </div>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                    appointment.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'
-                  }`}>
+                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${appointment.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'
+                    }`}>
                     {appointment.status}
                   </span>
                 </div>
@@ -339,11 +337,10 @@ const ManagerDashboard: React.FC = () => {
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${
-                    doctor.documents === 'Complete' 
-                      ? 'bg-green-100 text-green-800' 
+                  <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${doctor.documents === 'Complete'
+                      ? 'bg-green-100 text-green-800'
                       : 'bg-yellow-100 text-yellow-800'
-                  }`}>
+                    }`}>
                     {doctor.documents}
                   </span>
                 </div>
@@ -399,7 +396,7 @@ const ManagerDashboard: React.FC = () => {
   );
 
   return (
-    <div className="max-w-7xl mx-auto p-6">
+    <div className="space-y-6">{/* Container provided by App.tsx */}
       {/* Schedule Appointment Modal */}
       <Modal
         isOpen={isScheduleModalOpen}
@@ -497,11 +494,10 @@ const ManagerDashboard: React.FC = () => {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center space-x-2 py-2 px-1 border-b-2 font-medium text-sm ${
-                  activeTab === tab.id
+                className={`flex items-center space-x-2 py-2 px-1 border-b-2 font-medium text-sm ${activeTab === tab.id
                     ? 'border-blue-500 text-blue-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
+                  }`}
               >
                 <Icon size={16} />
                 <span>{tab.label}</span>
