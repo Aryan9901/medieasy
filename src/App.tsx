@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import LandingPage from './components/landing/LandingPage';
@@ -9,7 +9,6 @@ import ManagerDashboard from './components/dashboards/ManagerDashboard';
 import Header from './components/layout/Header';
 import Sidebar from './components/layout/Sidebar';
 import Dashboard from './components/home/Dashboard';
-import SymptomChecker from './components/symptoms/SymptomChecker';
 import DoctorList from './components/doctors/DoctorList';
 import EmergencyServices from './components/emergency/EmergencyServices';
 import SymptomAnalysisApp from './components/symptoms/SymptomAnalysisApp';
@@ -40,39 +39,34 @@ const AppContent: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState('home');
 
-  const renderDashboard = () => {
-    if (!user) return null;
-
-    switch (user.role) {
-      case 'customer':
-        return <CustomerDashboard />;
-      case 'doctor':
-        return <DoctorDashboard />;
-      case 'manager':
-        return <ManagerDashboard />;
-      default:
-        return <CustomerDashboard />;
-    }
-  };
+  // When user logs in, default tab depends on role
+  React.useEffect(() => {
+    if (user?.role === 'doctor')   setActiveTab('dashboard');
+    if (user?.role === 'manager')  setActiveTab('dashboard');
+    if (user?.role === 'customer') setActiveTab('home');
+  }, [user?.role]);
 
   const renderContent = () => {
+    if (!user) return <LandingPage />;
+
+    // Doctor and Manager have their own dashboards on the 'dashboard' tab
+    if (activeTab === 'dashboard') {
+      switch (user.role) {
+        case 'doctor':  return <DoctorDashboard />;
+        case 'manager': return <ManagerDashboard />;
+        default:        return <CustomerDashboard />;
+      }
+    }
+
     switch (activeTab) {
-      case 'home':
-        return <Dashboard onNavigate={setActiveTab} />;
-      case 'symptoms':
-        return <SymptomAnalysisApp />;
-      case 'doctors':
-        return <DoctorList />;
-      case 'emergency':
-        return <EmergencyServices />;
-      case 'records':
-        return <HealthRecords />;
-      case 'profile':
-        return <ProfilePage />;
-      case 'abha':
-        return <ProfilePage defaultTab="abha" />;
-      default:
-        return <Dashboard onNavigate={setActiveTab} />;
+      case 'home':      return <Dashboard onNavigate={setActiveTab} />;
+      case 'symptoms':  return <SymptomAnalysisApp />;
+      case 'doctors':   return <DoctorList />;
+      case 'emergency': return <EmergencyServices />;
+      case 'records':   return <HealthRecords />;
+      case 'profile':   return <ProfilePage onNavigate={setActiveTab} />;
+      case 'abha':      return <ProfilePage defaultTab="abha" onNavigate={setActiveTab} />;
+      default:          return <Dashboard onNavigate={setActiveTab} />;
     }
   };
 
@@ -83,31 +77,25 @@ const AppContent: React.FC = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header onMenuClick={() => setSidebarOpen(true)} onNavigate={setActiveTab} />
-      
+
       <div className="flex">
         <Sidebar
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={(tab) => { setActiveTab(tab); setSidebarOpen(false); }}
         />
-        
-        <main className="flex-1">
-          <Routes>
-            <Route path="/dashboard" element={renderDashboard()} />
-            <Route path="/app/*" element={renderContent()} />
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/QuickConsultant" element={<SymptomAnalysisApp />} />
-            <Route path="/EmergencyServices" element={<EmergencyServices />} />
-          </Routes>
+
+        <main className="flex-1 min-w-0 overflow-auto">
+          {renderContent()}
         </main>
       </div>
 
-      {/* PWA Features */}
+      {/* PWA install prompt */}
       <div id="install-prompt" className="hidden fixed bottom-4 left-4 right-4 bg-blue-600 text-white p-4 rounded-lg shadow-lg z-50">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-semibold">Install Rural HealthCare</h3>
+            <h3 className="font-semibold">Install MediEasy</h3>
             <p className="text-sm opacity-90">Get quick access to healthcare services</p>
           </div>
           <button id="install-button" className="bg-white text-blue-600 px-4 py-2 rounded font-medium">
@@ -125,14 +113,11 @@ function App() {
       <Router>
         <div className="App">
           <AppContent />
-          <Toaster 
+          <Toaster
             position="top-right"
             toastOptions={{
               duration: 4000,
-              style: {
-                background: '#363636',
-                color: '#fff',
-              },
+              style: { background: '#363636', color: '#fff' },
             }}
           />
         </div>
