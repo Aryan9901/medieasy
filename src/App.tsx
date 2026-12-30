@@ -49,24 +49,22 @@ const AppContent: React.FC = () => {
   const renderContent = () => {
     if (!user) return <LandingPage />;
 
-    // Doctor and Manager have their own dashboards on the 'dashboard' tab
-    if (activeTab === 'dashboard') {
-      switch (user.role) {
-        case 'doctor':  return <DoctorDashboard />;
-        case 'manager': return <ManagerDashboard />;
-        default:        return <CustomerDashboard />;
-      }
-    }
-
     switch (activeTab) {
-      case 'home':      return <Dashboard onNavigate={setActiveTab} />;
-      case 'symptoms':  return <SymptomAnalysisApp />;
-      case 'doctors':   return <DoctorList />;
-      case 'emergency': return <EmergencyServices />;
-      case 'records':   return <HealthRecords />;
-      case 'profile':   return <ProfilePage onNavigate={setActiveTab} />;
-      case 'abha':      return <ProfilePage defaultTab="abha" onNavigate={setActiveTab} />;
-      default:          return <Dashboard onNavigate={setActiveTab} />;
+      case 'home':         return <Dashboard onNavigate={setActiveTab} />;
+      case 'dashboard':
+        switch (user.role) {
+          case 'doctor':  return <DoctorDashboard />;
+          case 'manager': return <ManagerDashboard />;
+          default:        return <CustomerDashboard onNavigate={setActiveTab} />;
+        }
+      case 'appointments': return <CustomerDashboard defaultTab="appointments" onNavigate={setActiveTab} />;
+      case 'symptoms':     return <SymptomAnalysisApp />;
+      case 'doctors':      return <DoctorList />;
+      case 'emergency':    return <EmergencyServices />;
+      case 'records':      return <HealthRecords />;
+      case 'profile':      return <ProfilePage onNavigate={setActiveTab} />;
+      case 'abha':         return <ProfilePage defaultTab="abha" onNavigate={setActiveTab} />;
+      default:             return <Dashboard onNavigate={setActiveTab} />;
     }
   };
 

@@ -40,9 +40,9 @@ interface AppointmentForm {
   symptoms: string;
 }
 
-const CustomerDashboard: React.FC = () => {
+const CustomerDashboard: React.FC<{ defaultTab?: string; onNavigate?: (tab: string) => void }> = ({ defaultTab = 'overview', onNavigate }) => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState(defaultTab);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [availableDoctors, setAvailableDoctors] = useState<any[]>([]);
@@ -222,7 +222,7 @@ const CustomerDashboard: React.FC = () => {
         <Card
           className="p-6 cursor-pointer"
           hover
-          onClick={() => navigate("/QuickConsultant")}
+          onClick={() => onNavigate?.('symptoms')}
         >
           <div className="flex items-center space-x-4">
             <div className="bg-green-100 p-3 rounded-full">
@@ -256,7 +256,7 @@ const CustomerDashboard: React.FC = () => {
         <Card
           className="p-6 cursor-pointer"
           hover
-          onClick={() => navigate("/EmergencyServices")}
+          onClick={() => onNavigate?.('emergency')}
         >
           <div className="flex items-center space-x-4">
             <div className="bg-red-100 p-3 rounded-full">
