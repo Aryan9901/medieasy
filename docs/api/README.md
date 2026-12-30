@@ -1,6 +1,6 @@
 # API Reference
 
-Base URL: `http://localhost:5000` (development) | `https://your-domain.com` (production)
+Base URL: `http://localhost:5001` (development) | `https://your-domain.com` (production)
 
 All authenticated endpoints require the header:
 ```
@@ -118,6 +118,24 @@ Update the authenticated user's profile fields. 🔒 Auth required.
   "message": "Profile updated successfully",
   "user": { ... }
 }
+```
+
+---
+
+### `POST /api/auth/change-password`
+Change the authenticated user's password. Auth required.
+
+**Request body**
+```json
+{
+  "currentPassword": "oldpassword",
+  "newPassword": "newpassword123"
+}
+```
+
+**Response `200`**
+```json
+{ "message": "Password updated successfully" }
 ```
 
 ---
