@@ -43,8 +43,8 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests
-  if (request.method !== "GET") {
+  // Skip non-http(s) and non-GET requests
+  if (request.method !== "GET" || !url.protocol.startsWith("http")) {
     return;
   }
 

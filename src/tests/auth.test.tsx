@@ -28,19 +28,19 @@ describe('LoginForm', () => {
   });
 
   it('renders email and password fields', () => {
-    renderWithRouter(<LoginForm />);
+    renderWithRouter(<LoginForm onToggleMode={vi.fn()} />);
     expect(screen.getByPlaceholderText(/email/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/password/i)).toBeInTheDocument();
   });
 
   it('renders sign in button', () => {
-    renderWithRouter(<LoginForm />);
+    renderWithRouter(<LoginForm onToggleMode={vi.fn()} />);
     expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
   });
 
   it('calls signIn with correct credentials on submit', async () => {
     mockSignIn.mockResolvedValueOnce({ error: null });
-    renderWithRouter(<LoginForm />);
+    renderWithRouter(<LoginForm onToggleMode={vi.fn()} />);
 
     await userEvent.type(screen.getByPlaceholderText(/email/i), 'arjun@patient.com');
     await userEvent.type(screen.getByPlaceholderText(/password/i), 'Test@1234');
@@ -53,7 +53,7 @@ describe('LoginForm', () => {
 
   it('calls signIn and handles failed login without crash', async () => {
     mockSignIn.mockResolvedValueOnce({ error: 'Invalid credentials' });
-    renderWithRouter(<LoginForm />);
+    renderWithRouter(<LoginForm onToggleMode={vi.fn()} />);
 
     await userEvent.type(screen.getByPlaceholderText(/email/i), 'wrong@email.com');
     await userEvent.type(screen.getByPlaceholderText(/password/i), 'wrongpass');

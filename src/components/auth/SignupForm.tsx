@@ -30,25 +30,37 @@ const SignupForm: React.FC<SignupFormProps> = ({ onToggleMode, onClose }) => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const { register, handleSubmit, watch, formState: { errors } } = useForm({
-    resolver: yupResolver(schema)
+  const { register, handleSubmit, formState: { errors } } = useForm({
+    resolver: yupResolver(schema),
+    defaultValues: {
+      role: 'customer',
+      language: 'en',
+    }
   });
 
-  const selectedRole = watch('role');
-
-  const onSubmit = async (data: any) => {
+  const onSubmit = async (data: {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    confirmPassword: string;
+    role: 'customer' | 'doctor';
+    location: string;
+    language: string;
+  }) => {
     setLoading(true);
     try {
-      const { confirmPassword, ...userData } = data;
+      const { confirmPassword: _confirmPassword, ...userData } = data;
+      void _confirmPassword;
       const { error } = await signUp(data.email, data.password, userData);
       
       if (error) {
-        toast.error(error.message || 'Signup failed');
+        toast.error(error || 'Signup failed');
       } else {
         toast.success('Account created successfully!');
         onClose?.();
       }
-    } catch (error) {
+    } catch {
       toast.error('An unexpected error occurred');
     } finally {
       setLoading(false);

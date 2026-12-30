@@ -1,27 +1,26 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, HTMLMotionProps } from 'framer-motion';
 
-// Extend props so it supports onClick, style, etc.
-interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+interface CardProps extends Omit<HTMLMotionProps<'div'>, 'children'> {
   children: React.ReactNode;
   className?: string;
   hover?: boolean;
 }
 
-const Card: React.FC<CardProps> = ({ 
-  children, 
-  className = '', 
+const Card: React.FC<CardProps> = ({
+  children,
+  className = '',
   hover = false,
-  ...props  // spread extra props (like onClick)
+  ...props
 }) => {
   const baseClasses = 'bg-white rounded-xl shadow-sm border border-gray-200';
   const hoverClasses = hover ? 'hover:shadow-md transition-shadow duration-200' : '';
-  
+
   return (
     <motion.div
-      whileHover={hover ? { y: -2 } : {}}
+      whileHover={hover ? { y: -2 } : undefined}
       className={`${baseClasses} ${hoverClasses} ${className}`}
-      {...props}   // ✅ allows onClick, id, style, etc.
+      {...props}
     >
       {children}
     </motion.div>

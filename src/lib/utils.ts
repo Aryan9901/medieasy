@@ -19,10 +19,20 @@ export function createJitsiLink(meetingId: string): string {
 }
 
 /**
+ * Ensures a Jitsi meeting URL has direct-join config without duplicating hash params
+ */
+export function buildDirectJitsiUrl(baseUrl: string): string {
+  if (!baseUrl) return '';
+  if (baseUrl.includes('#')) return baseUrl;
+  return `${baseUrl}#config.prejoinPageEnabled=false&config.requireDisplayName=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false`;
+}
+
+/**
  * Formats a date string to a readable format
  */
 export function formatDate(date: string | Date): string {
   const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleDateString('en-IN', {
     year: 'numeric',
     month: 'short',
@@ -37,6 +47,7 @@ export function formatDate(date: string | Date): string {
  */
 export function formatTime(date: string | Date): string {
   const d = new Date(date);
+  if (Number.isNaN(d.getTime())) return '—';
   return d.toLocaleTimeString('en-IN', {
     hour: '2-digit',
     minute: '2-digit'

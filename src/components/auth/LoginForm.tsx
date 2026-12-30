@@ -6,7 +6,6 @@ import { motion } from 'framer-motion';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import Button from '../ui/Button';
-import Input from '../ui/Input';
 import toast from 'react-hot-toast';
 
 const schema = yup.object({
@@ -28,17 +27,17 @@ const LoginForm: React.FC<LoginFormProps> = ({ onToggleMode, onClose }) => {
     resolver: yupResolver(schema)
   });
 
-  const onSubmit = async (data: any) => {
+  const onSubmit = async (data: { email: string; password: string }) => {
     setLoading(true);
     try {
       const { error } = await signIn(data.email, data.password);
       if (error) {
-        toast.error(error.message || 'Login failed');
+        toast.error(error || 'Login failed');
       } else {
         toast.success('Login successful!');
         onClose?.();
       }
-    } catch (error) {
+    } catch {
       toast.error('An unexpected error occurred');
     } finally {
       setLoading(false);
@@ -102,10 +101,14 @@ const LoginForm: React.FC<LoginFormProps> = ({ onToggleMode, onClose }) => {
 
         <div className="flex items-center justify-between">
           <label className="flex items-center">
-            <input type="checkbox" className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+            <input type="checkbox" defaultChecked className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
             <span className="ml-2 text-sm text-gray-600">Remember me</span>
           </label>
-          <button type="button" className="text-sm text-blue-600 hover:text-blue-500">
+          <button
+            type="button"
+            onClick={() => toast('Password reset is managed by support. Contact admin@medieasy.com.')}
+            className="text-sm text-blue-600 hover:text-blue-500"
+          >
             Forgot password?
           </button>
         </div>

@@ -34,7 +34,6 @@ import {
 } from 'lucide-react';
 import { healthRecordsAPI, abhaAPI } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
-import Card from '../ui/Card';
 import Button from '../ui/Button';
 import Modal from '../ui/Modal';
 
@@ -65,9 +64,6 @@ interface AbhaConsent {
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
-const STATIC_BASE = API_BASE.replace('/api', '');
-
 const RECORD_TYPES = [
   { value: 'consultation', label: 'Consultation', icon: Stethoscope, color: 'blue' },
   { value: 'lab_report', label: 'Lab Report', icon: FlaskConical, color: 'green' },
@@ -103,8 +99,8 @@ function severityColor(s?: string) {
   if (s === 'medium') return 'text-yellow-600 bg-yellow-50';
   return 'text-green-600 bg-green-50';
 }
-function fileURL(att: string) {
-  return att.startsWith('http') ? att : `${STATIC_BASE}/${att}`;
+function formatAttachmentName(att: string) {
+  return att.replace(/\\/g, '/').split('/').pop() || att;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────
@@ -215,8 +211,27 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
     setViewRecord(record); setExtraction(null); setExtracting(true);
     try {
       const res = await healthRecordsAPI.extractInfo(record.id);
-      if (!res.error) setExtraction((res.data as { extraction: ExtractedInfo })?.extraction || null);
+      if (!res.error) {
+        const payload = res.data as {
+          data?: { extraction?: ExtractedInfo };
+          extraction?: ExtractedInfo;
+        };
+        setExtraction(payload?.data?.extraction || payload?.extraction || null);
+      } else {
+        showToast(res.error, 'error');
+      }
     } finally { setExtracting(false); }
+  };
+
+  // ── Open attachment via authenticated blob fetch ──────────────────────
+  const handleOpenAttachment = async (att: string) => {
+    const res = await healthRecordsAPI.fetchAttachmentBlob(att);
+    if (res.error || !res.url) {
+      showToast(res.error || 'Could not open attachment', 'error');
+      return;
+    }
+    window.open(res.url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(res.url!), 60_000);
   };
 
   // ── Edit ──────────────────────────────────────────────────────────────
@@ -394,7 +409,7 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
                         {rec.status as string}
                       </span>
                     </div>
-                    {rec.hip_id && <p className="text-xs text-gray-400">HIP: {String(rec.hip_id)}</p>}
+                    {Boolean(rec.hip_id) && <p className="text-xs text-gray-400">HIP: {String(rec.hip_id)}</p>}
                     <p className="text-xs text-gray-400 mt-1">
                       {new Date(rec.received_at as string).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </p>
@@ -629,21 +644,25 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
                   </div>
 
                   {/* Show key data from FHIR bundle */}
-                  {rec.fhir_bundle && (rec.fhir_bundle as { entry?: { resource: Record<string, unknown> }[] }).entry && (
-                    <div className="space-y-1 mt-2">
-                      {(rec.fhir_bundle as { entry: { resource: Record<string, unknown> }[] }).entry.slice(0, 2).map((e, i) => {
-                        const r = e.resource;
-                        const label = (r.medicationCodeableConcept as Record<string, string>)?.text ||
-                          (r.vaccineCode as Record<string, string>)?.text ||
-                          (r.code as Record<string, string>)?.text ||
-                          (r.type as Record<string, string>)?.text ||
-                          r.resourceType as string;
-                        return label ? (
-                          <p key={i} className="text-xs text-gray-600 bg-gray-50 rounded px-2 py-1 truncate">{String(label)}</p>
-                        ) : null;
-                      })}
-                    </div>
-                  )}
+                  {(() => {
+                    const bundle = rec.fhir_bundle as { entry?: { resource: Record<string, unknown> }[] } | undefined;
+                    if (!bundle?.entry?.length) return null;
+                    return (
+                      <div className="space-y-1 mt-2">
+                        {bundle.entry.slice(0, 2).map((e, i) => {
+                          const r = e.resource;
+                          const label = (r.medicationCodeableConcept as Record<string, string>)?.text ||
+                            (r.vaccineCode as Record<string, string>)?.text ||
+                            (r.code as Record<string, string>)?.text ||
+                            (r.type as Record<string, string>)?.text ||
+                            r.resourceType as string;
+                          return label ? (
+                            <p key={i} className="text-xs text-gray-600 bg-gray-50 rounded px-2 py-1 truncate">{String(label)}</p>
+                          ) : null;
+                        })}
+                      </div>
+                    );
+                  })()}
                   <p className="text-xs text-gray-400 mt-2">
                     {new Date(rec.received_at as string).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                   </p>
@@ -740,7 +759,7 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
                         className="p-1.5 rounded-lg hover:bg-blue-50 text-blue-500 transition-colors">
                         <Eye size={15} />
                       </button>
-                      <button onClick={() => { setEditRecord(record); setEditForm({ title: record.title, description: record.description }); }}
+                      <button onClick={() => { setEditRecord(record); setEditForm({ title: record.title, description: record.description || '' }); }}
                         title="Edit" className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors">
                         <FileText size={15} />
                       </button>
@@ -755,14 +774,18 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
                   {record.attachments?.length > 0 && (
                     <div className="flex flex-wrap gap-2 mt-3 pl-11">
                       {record.attachments.map((att, i) => {
-                        const name = att.split('/').pop() || att;
+                        const name = formatAttachmentName(att);
                         return (
-                          <a key={i} href={fileURL(att)} target="_blank" rel="noreferrer"
-                            className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-full transition-colors">
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => handleOpenAttachment(att)}
+                            className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-full transition-colors"
+                          >
                             <FileImage size={11} />
                             {name.length > 20 ? name.slice(0, 17) + '…' : name}
                             <ExternalLink size={10} />
-                          </a>
+                          </button>
                         );
                       })}
                     </div>
@@ -888,12 +911,16 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
                 <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Attachments</h4>
                 <div className="flex flex-wrap gap-2">
                   {viewRecord.attachments.map((att, i) => {
-                    const name = att.split('/').pop() || att;
+                    const name = formatAttachmentName(att);
                     return (
-                      <a key={i} href={fileURL(att)} target="_blank" rel="noreferrer"
-                        className="flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg">
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => handleOpenAttachment(att)}
+                        className="flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg"
+                      >
                         <Download size={13} />{name}
-                      </a>
+                      </button>
                     );
                   })}
                 </div>

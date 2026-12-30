@@ -35,7 +35,7 @@
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         deferredPrompt = e;
-        document.getElementById('install-prompt').classList.remove('hidden');
+        document.getElementById('install-prompt')?.classList.remove('hidden');
       });
       
       document.addEventListener('DOMContentLoaded', () => {
@@ -44,9 +44,9 @@
           installButton.addEventListener('click', async () => {
             if (deferredPrompt) {
               deferredPrompt.prompt();
-              const { outcome } = await deferredPrompt.userChoice;
+              await deferredPrompt.userChoice;
               deferredPrompt = null;
-              document.getElementById('install-prompt').classList.add('hidden');
+              document.getElementById('install-prompt')?.classList.add('hidden');
             }
           });
         }

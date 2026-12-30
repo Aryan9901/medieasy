@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import {
   BarChart3,
@@ -6,397 +6,573 @@ import {
   UserCheck,
   Activity,
   TrendingUp,
-  AlertTriangle,
   CheckCircle,
   Clock,
-  DollarSign,
   MapPin,
   Video,
   Calendar,
   ExternalLink,
-  Copy
+  Copy,
+  Plus,
+  Trash2,
+  RefreshCw,
+  ToggleLeft,
+  ToggleRight,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 import Modal from '../ui/Modal';
 import Input from '../ui/Input';
-import { generateMeetingId, createJitsiLink, formatDate, formatTime } from '../../lib/utils';
-import { Consultation } from '../../types';
+import { formatDate, buildDirectJitsiUrl } from '../../lib/utils';
+import { Consultation, Doctor } from '../../types';
+import { doctorsAPI, appointmentsAPI } from '../../lib/supabase';
+import toast from 'react-hot-toast';
 
-interface AppointmentForm {
-  doctorId: string;
-  doctorName: string;
-  scheduledAt: string;
-  notes: string;
+interface ManagerDashboardProps {
+  defaultTab?: 'overview' | 'doctors' | 'appointments';
 }
 
-const ManagerDashboard: React.FC = () => {
+const ManagerDashboard: React.FC<ManagerDashboardProps> = ({ defaultTab = 'overview' }) => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState('overview');
-  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'overview' | 'doctors' | 'appointments'>(defaultTab);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [appointments, setAppointments] = useState<Consultation[]>([]);
-  const [appointmentForm, setAppointmentForm] = useState<AppointmentForm>({
-    doctorId: '',
-    doctorName: '',
-    scheduledAt: '',
-    notes: ''
-  });
+  const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const platformStats = [
-    { label: 'Total Users', value: '12,456', change: '+12%', icon: Users, color: 'text-blue-600' },
-    { label: 'Active Doctors', value: '234', change: '+5%', icon: UserCheck, color: 'text-green-600' },
-    { label: 'Consultations Today', value: '89', change: '+18%', icon: Activity, color: 'text-purple-600' },
-    { label: 'Revenue (Monthly)', value: '₹2.3L', change: '+25%', icon: DollarSign, color: 'text-yellow-600' }
-  ];
+  // Modals
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [isAddDoctorOpen, setIsAddDoctorOpen] = useState(false);
+  const [savingDoctor, setSavingDoctor] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
 
-  const recentActivities = [
-    {
-      id: '1',
-      type: 'doctor_registration',
-      message: 'Dr. Amit Sharma registered as a new doctor',
-      time: '2 hours ago',
-      status: 'pending'
-    },
-    {
-      id: '2',
-      type: 'consultation_completed',
-      message: '156 consultations completed today',
-      time: '4 hours ago',
-      status: 'success'
-    },
-    {
-      id: '3',
-      type: 'system_alert',
-      message: 'Server response time increased by 15%',
-      time: '6 hours ago',
-      status: 'warning'
+  const [appointmentForm, setAppointmentForm] = useState({
+    doctorId: '',
+    scheduledAt: '',
+    notes: '',
+  });
+
+  const [doctorForm, setDoctorForm] = useState({
+    name: '',
+    email: '',
+    password: '',
+    phone: '',
+    location: '',
+    specialization: '',
+    experience: '0',
+    consultation_fee: '500',
+    languages: 'en, hi',
+    bio: '',
+  });
+
+  useEffect(() => {
+    setActiveTab(defaultTab);
+  }, [defaultTab]);
+
+  const unwrapList = <T,>(payload: unknown): T[] => {
+    if (Array.isArray(payload)) return payload as T[];
+    if (payload && typeof payload === 'object' && 'data' in payload) {
+      const inner = (payload as { data?: unknown }).data;
+      if (Array.isArray(inner)) return inner as T[];
     }
-  ];
+    return [];
+  };
 
-  const doctorRequests = [
-    {
-      id: '1',
-      name: 'Dr. Priya Verma',
-      specialization: 'Cardiology',
-      experience: '8 years',
-      location: 'Mumbai',
-      status: 'pending',
-      documents: 'Complete'
-    },
-    {
-      id: '2',
-      name: 'Dr. Rajesh Gupta',
-      specialization: 'Pediatrics',
-      experience: '12 years',
-      location: 'Delhi',
-      status: 'pending',
-      documents: 'Incomplete'
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [docRes, aptRes] = await Promise.all([
+        doctorsAPI.getAll(),
+        appointmentsAPI.getAll(),
+      ]);
+      if (!docRes.error) setDoctors(unwrapList<Doctor>(docRes.data));
+      if (!aptRes.error) setAppointments(unwrapList<Consultation>(aptRes.data));
+    } catch {
+      toast.error('Failed to load dashboard data');
+    } finally {
+      setLoading(false);
     }
-  ];
+  }, []);
 
-  const regionalData = [
-    { region: 'North India', patients: 3456, doctors: 89, consultations: 1234 },
-    { region: 'South India', patients: 2890, doctors: 76, consultations: 987 },
-    { region: 'West India', patients: 2345, doctors: 65, consultations: 876 },
-    { region: 'East India', patients: 1876, doctors: 54, consultations: 654 }
-  ];
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
-  const handleScheduleAppointment = () => {
-    if (!appointmentForm.doctorId || !appointmentForm.scheduledAt) {
-      alert('Please fill in all required fields');
+  const isAvailable = (doc: Doctor) =>
+    doc.available !== undefined ? Boolean(doc.available) : Boolean(doc.availability);
+
+  const handleAddDoctor = async () => {
+    if (!doctorForm.name.trim() || !doctorForm.specialization.trim()) {
+      toast.error('Name and specialization are required');
       return;
     }
+    setSavingDoctor(true);
+    try {
+      const res = await doctorsAPI.create({
+        name: doctorForm.name.trim(),
+        email: doctorForm.email.trim() || undefined,
+        password: doctorForm.password || undefined,
+        phone: doctorForm.phone.trim() || undefined,
+        location: doctorForm.location.trim() || undefined,
+        specialization: doctorForm.specialization.trim(),
+        experience: parseInt(doctorForm.experience, 10) || 0,
+        consultation_fee: parseInt(doctorForm.consultation_fee, 10) || 0,
+        languages: doctorForm.languages.split(',').map((l) => l.trim()).filter(Boolean),
+        bio: doctorForm.bio.trim() || undefined,
+      });
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      const created = ((res.data as { data?: Doctor })?.data || res.data) as Doctor;
+      setDoctors((prev) => [created, ...prev]);
+      setIsAddDoctorOpen(false);
+      setDoctorForm({
+        name: '', email: '', password: '', phone: '', location: '',
+        specialization: '', experience: '0', consultation_fee: '500',
+        languages: 'en, hi', bio: '',
+      });
+      toast.success(`Added ${created.name}`);
+    } finally {
+      setSavingDoctor(false);
+    }
+  };
 
-    const meetingId = generateMeetingId();
-    const meetingLink = createJitsiLink(meetingId);
+  const handleToggleAvailability = async (doctor: Doctor) => {
+    const nextAvail = !isAvailable(doctor);
+    const res = await doctorsAPI.update(doctor.id, { available: nextAvail });
+    if (res.error) {
+      toast.error(res.error);
+      return;
+    }
+    setDoctors((prev) =>
+      prev.map((d) => (d.id === doctor.id ? { ...d, available: nextAvail, availability: nextAvail } : d))
+    );
+    toast.success(`${doctor.name} marked ${nextAvail ? 'available' : 'unavailable'}`);
+  };
 
-    const newAppointment: Consultation = {
-      id: `apt-${Date.now()}`,
-      customer_id: user?.id || '',
-      doctor_id: appointmentForm.doctorId,
-      type: 'video',
-      status: 'scheduled',
-      scheduled_at: appointmentForm.scheduledAt,
-      duration: 30,
-      symptoms: [],
-      notes: appointmentForm.notes,
-      meeting_link: meetingLink,
-      created_at: new Date().toISOString()
-    };
+  const handleDeleteDoctor = async (doctor: Doctor) => {
+    const res = await doctorsAPI.delete(doctor.id);
+    if (res.error) {
+      toast.error(res.error);
+      return;
+    }
+    setDoctors((prev) => prev.filter((d) => d.id !== doctor.id));
+    setAppointments((prev) => prev.filter((a) => a.doctor_id !== doctor.id));
+    toast.success(`Removed ${doctor.name}`);
+  };
 
-    setAppointments([...appointments, newAppointment]);
-    setIsScheduleModalOpen(false);
-    setAppointmentForm({
-      doctorId: '',
-      doctorName: '',
-      scheduledAt: '',
-      notes: ''
-    });
+  const handleScheduleAppointment = async () => {
+    if (!appointmentForm.doctorId || !appointmentForm.scheduledAt) {
+      toast.error('Please select a doctor and scheduled date/time');
+      return;
+    }
+    setScheduling(true);
+    try {
+      const res = await appointmentsAPI.create({
+        doctor_id: appointmentForm.doctorId,
+        scheduled_at: new Date(appointmentForm.scheduledAt).toISOString(),
+        notes: appointmentForm.notes,
+      });
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      const created = ((res.data as { data?: Consultation })?.data || res.data) as Consultation;
+      setAppointments((prev) => [created, ...prev]);
+      setIsScheduleModalOpen(false);
+      setAppointmentForm({ doctorId: '', scheduledAt: '', notes: '' });
+      toast.success('Appointment scheduled successfully!');
+    } finally {
+      setScheduling(false);
+    }
+  };
 
-    alert(`Appointment scheduled! Meeting Link: ${meetingLink}`);
+  const handleCancelAppointment = async (id: string) => {
+    const res = await appointmentsAPI.cancel(id);
+    if (res.error) {
+      toast.error(res.error);
+      return;
+    }
+    setAppointments((prev) => prev.filter((a) => a.id !== id));
+    toast.success('Appointment cancelled');
   };
 
   const copyToClipboard = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
+    navigator.clipboard?.writeText(text);
     setCopiedId(id);
+    toast.success('Meeting link copied');
     setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const availableDoctorsCount = doctors.filter(isAvailable).length;
+  const completedCount = appointments.filter((a) => a.status === 'completed').length;
+  const scheduledCount = appointments.filter((a) => a.status === 'scheduled' || a.status === 'ongoing').length;
+
+  const platformStats = [
+    { label: 'Total Doctors', value: String(doctors.length), icon: UserCheck, color: 'text-green-600' },
+    { label: 'Available Now', value: String(availableDoctorsCount), icon: Users, color: 'text-blue-600' },
+    { label: 'Active Appointments', value: String(scheduledCount), icon: Clock, color: 'text-purple-600' },
+    { label: 'Completed Consults', value: String(completedCount), icon: Activity, color: 'text-emerald-600' },
+  ];
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'ongoing': return 'bg-emerald-100 text-emerald-800';
+      case 'completed': return 'bg-green-100 text-green-800';
+      case 'cancelled': return 'bg-red-100 text-red-700';
+      default: return 'bg-blue-100 text-blue-800';
+    }
   };
 
   const renderOverview = () => (
     <div className="space-y-6">
-      {/* Welcome Section */}
       <Card className="p-6 bg-gradient-to-r from-purple-50 to-indigo-50">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="text-2xl font-bold text-gray-900 mb-2">
               Welcome, {user?.name}!
             </h2>
             <p className="text-gray-600">
-              Platform overview and management dashboard
+              Live platform overview — manage doctors and monitor appointments.
             </p>
           </div>
-          <div className="bg-purple-600 p-4 rounded-full">
-            <BarChart3 className="text-white" size={32} />
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={fetchData} disabled={loading}>
+              <RefreshCw size={15} className={`mr-1.5 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+            <div className="bg-purple-600 p-3 rounded-full hidden sm:block">
+              <BarChart3 className="text-white" size={28} />
+            </div>
           </div>
         </div>
       </Card>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        {platformStats.map((stat, index) => {
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {platformStats.map((stat) => {
           const Icon = stat.icon;
           return (
-            <Card key={index} className="p-6">
+            <Card key={stat.label} className="p-5">
               <div className="flex items-center justify-between mb-2">
-                <Icon className={stat.color} size={24} />
-                <span className="text-sm font-medium text-green-600">{stat.change}</span>
+                <Icon className={stat.color} size={22} />
+                <TrendingUp className="text-gray-300" size={16} />
               </div>
-              <p className="text-2xl font-bold text-gray-900">{stat.value}</p>
-              <p className="text-sm text-gray-600">{stat.label}</p>
+              <p className="text-2xl font-bold text-gray-900">{loading ? '—' : stat.value}</p>
+              <p className="text-xs sm:text-sm text-gray-600">{stat.label}</p>
             </Card>
           );
         })}
       </div>
 
-      {/* Regional Performance */}
-      <Card className="p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Regional Performance</h3>
-        <div className="overflow-x-auto">
-          <table className="min-w-full">
-            <thead>
-              <tr className="border-b border-gray-200">
-                <th className="text-left py-2 text-sm font-medium text-gray-600">Region</th>
-                <th className="text-left py-2 text-sm font-medium text-gray-600">Patients</th>
-                <th className="text-left py-2 text-sm font-medium text-gray-600">Doctors</th>
-                <th className="text-left py-2 text-sm font-medium text-gray-600">Consultations</th>
-              </tr>
-            </thead>
-            <tbody>
-              {regionalData.map((region, index) => (
-                <tr key={index} className="border-b border-gray-100">
-                  <td className="py-3 text-sm font-medium text-gray-900">{region.region}</td>
-                  <td className="py-3 text-sm text-gray-600">{region.patients.toLocaleString()}</td>
-                  <td className="py-3 text-sm text-gray-600">{region.doctors}</td>
-                  <td className="py-3 text-sm text-gray-600">{region.consultations.toLocaleString()}</td>
-                </tr>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card className="p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Recent Doctors</h3>
+            <Button size="sm" variant="ghost" onClick={() => setActiveTab('doctors')}>
+              Manage All
+            </Button>
+          </div>
+          {doctors.length === 0 ? (
+            <p className="text-sm text-gray-500">No doctors registered yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {doctors.slice(0, 4).map((doc) => (
+                <div key={doc.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <div>
+                    <p className="text-sm font-medium text-gray-900">{doc.name}</p>
+                    <p className="text-xs text-gray-500">{doc.specialization}</p>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${isAvailable(doc) ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                    {isAvailable(doc) ? 'Available' : 'Unavailable'}
+                  </span>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-
-      {/* Recent Activities */}
-      <Card className="p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Recent Activities</h3>
-        <div className="space-y-4">
-          {recentActivities.map((activity) => (
-            <div key={activity.id} className="flex items-center space-x-4 p-3 bg-gray-50 rounded-lg">
-              <div className={`p-2 rounded-full ${activity.status === 'success' ? 'bg-green-100' :
-                  activity.status === 'warning' ? 'bg-yellow-100' : 'bg-blue-100'
-                }`}>
-                {activity.status === 'success' ? (
-                  <CheckCircle className="text-green-600" size={16} />
-                ) : activity.status === 'warning' ? (
-                  <AlertTriangle className="text-yellow-600" size={16} />
-                ) : (
-                  <Clock className="text-blue-600" size={16} />
-                )}
-              </div>
-              <div className="flex-1">
-                <p className="text-sm font-medium text-gray-900">{activity.message}</p>
-                <p className="text-xs text-gray-500">{activity.time}</p>
-              </div>
             </div>
-          ))}
-        </div>
-      </Card>
+          )}
+        </Card>
+
+        <Card className="p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Recent Appointments</h3>
+            <Button size="sm" variant="ghost" onClick={() => setActiveTab('appointments')}>
+              View All
+            </Button>
+          </div>
+          {appointments.length === 0 ? (
+            <p className="text-sm text-gray-500">No appointments yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {appointments.slice(0, 4).map((apt) => (
+                <div key={apt.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <div>
+                    <p className="text-sm font-medium text-gray-900">
+                      {apt.customer_name || 'Patient'} → {apt.doctor_name || 'Doctor'}
+                    </p>
+                    <p className="text-xs text-gray-500">{formatDate(apt.scheduled_at)}</p>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${getStatusBadge(apt.status)}`}>
+                    {apt.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
     </div>
   );
 
   const renderDoctorManagement = () => (
     <div className="space-y-6">
-      {/* Schedule Appointment Section */}
       <Card className="p-6 bg-gradient-to-r from-blue-50 to-purple-50">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">Schedule Doctor Appointment</h3>
-            <p className="text-gray-600">Create a video meeting with a doctor</p>
+            <h3 className="text-lg font-semibold text-gray-900 mb-1">Doctor Directory Management</h3>
+            <p className="text-sm text-gray-600">Add new doctors, toggle availability, or remove accounts.</p>
+          </div>
+          <Button onClick={() => setIsAddDoctorOpen(true)}>
+            <Plus size={16} className="mr-1.5" />
+            Add Doctor
+          </Button>
+        </div>
+      </Card>
+
+      <Card className="p-6">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Registered Doctors ({doctors.length})</h3>
+        {doctors.length === 0 ? (
+          <div className="text-center py-8">
+            <Users className="mx-auto text-gray-300 mb-3" size={44} />
+            <p className="text-gray-500 mb-3">No doctors registered yet.</p>
+            <Button size="sm" onClick={() => setIsAddDoctorOpen(true)}>
+              <Plus size={14} className="mr-1" /> Add First Doctor
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {doctors.map((doctor) => {
+              const avail = isAvailable(doctor);
+              return (
+                <div key={doctor.id} className="border border-gray-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="font-semibold text-gray-900">{doctor.name}</h4>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${avail ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                        {avail ? 'Available' : 'Unavailable'}
+                      </span>
+                    </div>
+                    <p className="text-sm text-blue-600">{doctor.specialization}</p>
+                    <div className="flex flex-wrap gap-3 mt-1 text-xs text-gray-500">
+                      <span>{doctor.experience}</span>
+                      <span>₹{doctor.consultation_fee}</span>
+                      {doctor.location && (
+                        <span className="flex items-center gap-1">
+                          <MapPin size={12} /> {doctor.location}
+                        </span>
+                      )}
+                      {doctor.email && <span>{doctor.email}</span>}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => handleToggleAvailability(doctor)}
+                    >
+                      {avail ? <ToggleRight size={16} className="mr-1 text-green-600" /> : <ToggleLeft size={16} className="mr-1 text-gray-400" />}
+                      {avail ? 'Set Unavailable' : 'Set Available'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => handleDeleteDoctor(doctor)}
+                    >
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+
+  const renderAppointments = () => (
+    <div className="space-y-6">
+      <Card className="p-6 bg-gradient-to-r from-blue-50 to-purple-50">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900 mb-1">Platform Appointments</h3>
+            <p className="text-sm text-gray-600">Schedule a consultation or manage active appointments.</p>
           </div>
           <Button onClick={() => setIsScheduleModalOpen(true)}>
-            <Calendar size={16} className="mr-2" />
+            <Calendar size={16} className="mr-1.5" />
             New Appointment
           </Button>
         </div>
       </Card>
 
-      {/* Scheduled Appointments */}
-      {appointments.length > 0 && (
-        <Card className="p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Your Scheduled Appointments</h3>
+      <Card className="p-6">
+        {appointments.length === 0 ? (
+          <div className="text-center py-8">
+            <Calendar className="mx-auto text-gray-300 mb-3" size={44} />
+            <p className="text-gray-500">No appointments scheduled yet.</p>
+          </div>
+        ) : (
           <div className="space-y-4">
-            {appointments.map((appointment) => (
-              <div key={appointment.id} className="border border-gray-200 rounded-lg p-4 bg-white">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center space-x-3">
-                    <div className="bg-blue-100 p-3 rounded-full">
-                      <Video className="text-blue-600" size={20} />
+            {appointments.map((apt) => (
+              <div key={apt.id} className="border border-gray-200 rounded-xl p-4 bg-white">
+                <div className="flex items-center justify-between mb-3 gap-2">
+                  <div className="flex items-center gap-3">
+                    <div className="bg-blue-100 p-2.5 rounded-full">
+                      <Video className="text-blue-600" size={18} />
                     </div>
                     <div>
-                      <h4 className="font-medium text-gray-900">Doctor Meeting</h4>
-                      <p className="text-sm text-gray-600">{formatDate(appointment.scheduled_at)}</p>
+                      <h4 className="font-medium text-gray-900">
+                        {apt.customer_name || 'Patient'} with {apt.doctor_name || 'Doctor'}
+                      </h4>
+                      <p className="text-sm text-gray-500">{formatDate(apt.scheduled_at)}</p>
                     </div>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${appointment.status === 'scheduled' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'
-                    }`}>
-                    {appointment.status}
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-medium capitalize ${getStatusBadge(apt.status)}`}>
+                    {apt.status}
                   </span>
                 </div>
-
-                {appointment.notes && (
-                  <p className="text-sm text-gray-600 mb-3">Notes: {appointment.notes}</p>
-                )}
-
-                <div className="bg-gray-50 p-3 rounded-lg mb-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <Video size={16} className="text-gray-600" />
-                      <span className="text-sm font-mono text-gray-700">{appointment.meeting_link}</span>
-                    </div>
+                {apt.notes && <p className="text-sm text-gray-600 mb-3">Notes: {apt.notes}</p>}
+                {apt.meeting_link && (
+                  <div className="bg-gray-50 p-2.5 rounded-lg mb-3 flex items-center justify-between gap-2">
+                    <span className="text-xs font-mono text-gray-700 truncate">{apt.meeting_link}</span>
                     <button
-                      onClick={() => copyToClipboard(appointment.meeting_link || '', appointment.id)}
-                      className="text-blue-600 hover:text-blue-700 transition-colors"
+                      onClick={() => copyToClipboard(apt.meeting_link || '', apt.id)}
+                      className="text-blue-600 hover:text-blue-700 flex-shrink-0"
                     >
-                      {copiedId === appointment.id ? (
-                        <CheckCircle size={16} />
-                      ) : (
-                        <Copy size={16} />
-                      )}
+                      {copiedId === apt.id ? <CheckCircle size={15} /> : <Copy size={15} />}
                     </button>
                   </div>
-                </div>
-
-                <div className="flex space-x-2">
-                  <Button
-                    size="sm"
-                    onClick={() => window.open(appointment.meeting_link, '_blank')}
-                  >
-                    <ExternalLink size={14} className="mr-1" />
-                    Join Meeting
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => copyToClipboard(appointment.meeting_link || '', `${appointment.id}-btn`)}
-                  >
-                    {copiedId === `${appointment.id}-btn` ? 'Copied!' : 'Copy Link'}
+                )}
+                <div className="flex flex-wrap gap-2">
+                  {apt.meeting_link && apt.status !== 'cancelled' && (
+                    <Button
+                      size="sm"
+                      onClick={() => window.open(buildDirectJitsiUrl(apt.meeting_link || ''), '_blank', 'noopener,noreferrer')}
+                    >
+                      <ExternalLink size={14} className="mr-1" /> Join Meeting
+                    </Button>
+                  )}
+                  <Button size="sm" variant="danger" onClick={() => handleCancelAppointment(apt.id)}>
+                    Delete
                   </Button>
                 </div>
               </div>
             ))}
           </div>
-        </Card>
-      )}
-
-      <Card className="p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-gray-900">Doctor Verification Requests</h3>
-          <Button size="sm">View All</Button>
-        </div>
-        <div className="space-y-4">
-          {doctorRequests.map((doctor) => (
-            <div key={doctor.id} className="border border-gray-200 rounded-lg p-4">
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <h4 className="font-medium text-gray-900">{doctor.name}</h4>
-                  <p className="text-sm text-gray-600">{doctor.specialization} • {doctor.experience}</p>
-                  <div className="flex items-center mt-1">
-                    <MapPin size={14} className="text-gray-400 mr-1" />
-                    <span className="text-sm text-gray-500">{doctor.location}</span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${doctor.documents === 'Complete'
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-yellow-100 text-yellow-800'
-                    }`}>
-                    {doctor.documents}
-                  </span>
-                </div>
-              </div>
-              <div className="flex space-x-2">
-                <Button size="sm" variant="secondary">Review Documents</Button>
-                <Button size="sm" variant="ghost">Reject</Button>
-                <Button size="sm">Approve</Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
-    </div>
-  );
-
-  const renderAnalytics = () => (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Consultation Trends</h3>
-          <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg">
-            <p className="text-gray-500">Chart visualization would go here</p>
-          </div>
-        </Card>
-
-        <Card className="p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">User Growth</h3>
-          <div className="h-64 flex items-center justify-center bg-gray-50 rounded-lg">
-            <p className="text-gray-500">Chart visualization would go here</p>
-          </div>
-        </Card>
-      </div>
-
-      <Card className="p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Platform Metrics</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="text-center">
-            <div className="text-3xl font-bold text-blue-600 mb-2">94.5%</div>
-            <p className="text-sm text-gray-600">System Uptime</p>
-          </div>
-          <div className="text-center">
-            <div className="text-3xl font-bold text-green-600 mb-2">2.3s</div>
-            <p className="text-sm text-gray-600">Avg Response Time</p>
-          </div>
-          <div className="text-center">
-            <div className="text-3xl font-bold text-purple-600 mb-2">4.7/5</div>
-            <p className="text-sm text-gray-600">User Satisfaction</p>
-          </div>
-        </div>
+        )}
       </Card>
     </div>
   );
 
   return (
-    <div className="space-y-6">{/* Container provided by App.tsx */}
+    <div className="space-y-6">
+      {/* Add Doctor Modal */}
+      <Modal
+        isOpen={isAddDoctorOpen}
+        onClose={() => setIsAddDoctorOpen(false)}
+        title="Add New Doctor"
+        size="md"
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Full Name <span className="text-red-500">*</span></label>
+            <Input
+              value={doctorForm.name}
+              onChange={(value) => setDoctorForm({ ...doctorForm, name: value })}
+              placeholder="Dr. Kavita Sharma"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Specialization <span className="text-red-500">*</span></label>
+              <Input
+                value={doctorForm.specialization}
+                onChange={(value) => setDoctorForm({ ...doctorForm, specialization: value })}
+                placeholder="General Physician"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
+              <Input
+                value={doctorForm.location}
+                onChange={(value) => setDoctorForm({ ...doctorForm, location: value })}
+                placeholder="Jaipur"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Email (optional)</label>
+              <Input
+                type="email"
+                value={doctorForm.email}
+                onChange={(value) => setDoctorForm({ ...doctorForm, email: value })}
+                placeholder="dr.kavita@medieasy.com"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Phone (optional)</label>
+              <Input
+                type="tel"
+                value={doctorForm.phone}
+                onChange={(value) => setDoctorForm({ ...doctorForm, phone: value })}
+                placeholder="9876543210"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Experience (yrs)</label>
+              <Input
+                type="number"
+                value={doctorForm.experience}
+                onChange={(value) => setDoctorForm({ ...doctorForm, experience: value })}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Fee (₹)</label>
+              <Input
+                type="number"
+                value={doctorForm.consultation_fee}
+                onChange={(value) => setDoctorForm({ ...doctorForm, consultation_fee: value })}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Languages</label>
+              <Input
+                value={doctorForm.languages}
+                onChange={(value) => setDoctorForm({ ...doctorForm, languages: value })}
+                placeholder="en, hi"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Bio (optional)</label>
+            <textarea
+              value={doctorForm.bio}
+              onChange={(e) => setDoctorForm({ ...doctorForm, bio: e.target.value })}
+              rows={2}
+              placeholder="Short profile bio..."
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-3">
+            <Button variant="ghost" onClick={() => setIsAddDoctorOpen(false)}>Cancel</Button>
+            <Button onClick={handleAddDoctor} loading={savingDoctor}>Add Doctor</Button>
+          </div>
+        </div>
+      </Modal>
+
       {/* Schedule Appointment Modal */}
       <Modal
         isOpen={isScheduleModalOpen}
@@ -407,26 +583,20 @@ const ManagerDashboard: React.FC = () => {
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Doctor ID <span className="text-red-500">*</span>
+              Select Doctor <span className="text-red-500">*</span>
             </label>
-            <Input
+            <select
               value={appointmentForm.doctorId}
               onChange={(e) => setAppointmentForm({ ...appointmentForm, doctorId: e.target.value })}
-              placeholder="Enter doctor ID"
-              className="w-full"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Doctor Name
-            </label>
-            <Input
-              value={appointmentForm.doctorName}
-              onChange={(e) => setAppointmentForm({ ...appointmentForm, doctorName: e.target.value })}
-              placeholder="Enter doctor name (optional)"
-              className="w-full"
-            />
+              className="w-full px-3 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+            >
+              <option value="">Choose a doctor...</option>
+              {doctors.map((doc) => (
+                <option key={doc.id} value={doc.id}>
+                  {doc.name} — {doc.specialization} {!isAvailable(doc) ? '(Unavailable)' : ''}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
@@ -436,15 +606,12 @@ const ManagerDashboard: React.FC = () => {
             <Input
               type="datetime-local"
               value={appointmentForm.scheduledAt}
-              onChange={(e) => setAppointmentForm({ ...appointmentForm, scheduledAt: e.target.value })}
-              className="w-full"
+              onChange={(value) => setAppointmentForm({ ...appointmentForm, scheduledAt: value })}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Notes
-            </label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
             <textarea
               value={appointmentForm.notes}
               onChange={(e) => setAppointmentForm({ ...appointmentForm, notes: e.target.value })}
@@ -454,21 +621,9 @@ const ManagerDashboard: React.FC = () => {
             />
           </div>
 
-          <div className="bg-blue-50 p-3 rounded-lg">
-            <div className="flex items-start space-x-2">
-              <Video size={16} className="text-blue-600 mt-0.5" />
-              <div className="text-sm text-blue-800">
-                <p className="font-medium">Video Meeting Link</p>
-                <p className="text-blue-600">A unique Jitsi meeting link will be automatically generated</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-end space-x-2 pt-4">
-            <Button variant="ghost" onClick={() => setIsScheduleModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleScheduleAppointment}>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" onClick={() => setIsScheduleModalOpen(false)}>Cancel</Button>
+            <Button onClick={handleScheduleAppointment} loading={scheduling}>
               Schedule Appointment
             </Button>
           </div>
@@ -476,19 +631,19 @@ const ManagerDashboard: React.FC = () => {
       </Modal>
 
       {/* Header */}
-      <div className="mb-8">
+      <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900 mb-2">Manager Dashboard</h1>
-        <p className="text-gray-600">Platform management and analytics</p>
+        <p className="text-gray-600">Platform management and live operations</p>
       </div>
 
       {/* Navigation Tabs */}
       <div className="border-b border-gray-200 mb-6">
         <nav className="-mb-px flex space-x-8">
-          {[
+          {([
             { id: 'overview', label: 'Overview', icon: BarChart3 },
             { id: 'doctors', label: 'Doctor Management', icon: UserCheck },
-            { id: 'analytics', label: 'Analytics', icon: TrendingUp }
-          ].map((tab) => {
+            { id: 'appointments', label: 'Appointments', icon: Calendar },
+          ] as const).map((tab) => {
             const Icon = tab.icon;
             return (
               <button
@@ -512,11 +667,11 @@ const ManagerDashboard: React.FC = () => {
         key={activeTab}
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
+        transition={{ duration: 0.25 }}
       >
         {activeTab === 'overview' && renderOverview()}
         {activeTab === 'doctors' && renderDoctorManagement()}
-        {activeTab === 'analytics' && renderAnalytics()}
+        {activeTab === 'appointments' && renderAppointments()}
       </motion.div>
     </div>
   );
