@@ -43,13 +43,13 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick, onNavigate }) => {
 
   const roleColor = {
     customer: 'bg-blue-100 text-blue-700',
-    doctor:   'bg-green-100 text-green-700',
-    manager:  'bg-purple-100 text-purple-700',
+    doctor: 'bg-green-100 text-green-700',
+    manager: 'bg-purple-100 text-purple-700',
   }[user?.role || 'customer'] || 'bg-gray-100 text-gray-600';
 
   return (
     <header className="bg-white border-b border-gray-100 sticky top-0 z-30 shadow-sm">
-      <div className="px-4 py-2.5 flex items-center justify-between gap-3">
+      <div className="px-4 sm:px-6 lg:px-4 py-3 flex items-center justify-between gap-3">
 
         {/* ── Left: menu + logo ── */}
         <div className="flex items-center gap-3">

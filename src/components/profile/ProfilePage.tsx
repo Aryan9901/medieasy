@@ -32,14 +32,14 @@ interface ProfilePageProps {
 const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNavigate }) => {
   const { user, updateProfile } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>(defaultTab);
-  const [editing, setEditing]     = useState(false);
-  const [saving, setSaving]       = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
-    name:     user?.name     || '',
-    phone:    user?.phone    || '',
+    name: user?.name || '',
+    phone: user?.phone || '',
     location: user?.location || '',
-    age:      user?.age      ? String(user.age) : '',
-    gender:   user?.gender   || '',
+    age: user?.age ? String(user.age) : '',
+    gender: user?.gender || '',
     language: user?.language || 'en',
   });
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
@@ -68,27 +68,26 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
 
   const roleColor = {
     customer: 'bg-blue-100 text-blue-700',
-    doctor:   'bg-green-100 text-green-700',
-    manager:  'bg-purple-100 text-purple-700',
+    doctor: 'bg-green-100 text-green-700',
+    manager: 'bg-purple-100 text-purple-700',
   }[user?.role || 'customer'];
 
   const tabs: { id: Tab; label: string; icon: React.ElementType }[] = [
-    { id: 'overview',  label: 'Overview',    icon: Activity },
-    { id: 'personal',  label: 'Personal',    icon: User },
-    { id: 'abha',      label: 'ABHA ID',     icon: Shield },
-    { id: 'records',   label: 'ABHA Records',icon: FileText },
-    { id: 'security',  label: 'Security',    icon: Lock },
+    { id: 'overview', label: 'Overview', icon: Activity },
+    { id: 'personal', label: 'Personal', icon: User },
+    { id: 'abha', label: 'ABHA ID', icon: Shield },
+    { id: 'records', label: 'ABHA Records', icon: FileText },
+    { id: 'security', label: 'Security', icon: Lock },
   ];
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6 space-y-5">
+    <div className="space-y-5 max-w-4xl mx-auto">{/* Narrower for profile pages */}
 
       {/* Toast */}
       <AnimatePresence>
         {toast && (
           <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${
-              toast.type === 'success' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>
+            className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${toast.type === 'success' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>
             <CheckCircle size={15} /> {toast.msg}
           </motion.div>
         )}
@@ -122,9 +121,9 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
             </div>
             <p className="text-blue-200 text-sm mt-1 truncate">{user?.email}</p>
             <div className="flex flex-wrap gap-3 mt-2 text-xs text-blue-200">
-              {user?.phone    && <span className="flex items-center gap-1"><Phone size={11} />{user.phone}</span>}
+              {user?.phone && <span className="flex items-center gap-1"><Phone size={11} />{user.phone}</span>}
               {user?.location && <span className="flex items-center gap-1"><MapPin size={11} />{user.location}</span>}
-              {user?.age      && <span className="flex items-center gap-1"><Calendar size={11} />{user.age} yrs</span>}
+              {user?.age && <span className="flex items-center gap-1"><Calendar size={11} />{user.age} yrs</span>}
             </div>
           </div>
         </div>
@@ -132,9 +131,9 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
         {/* Stats row */}
         <div className="relative mt-5 grid grid-cols-3 gap-2">
           {[
-            { label: 'Role',     value: (user?.role || '').replace(/^./, c => c.toUpperCase()) },
+            { label: 'Role', value: (user?.role || '').replace(/^./, c => c.toUpperCase()) },
             { label: 'Language', value: user?.language === 'hi' ? 'हिंदी' : 'English' },
-            { label: 'Gender',   value: (user?.gender || '—').replace(/^./, c => c.toUpperCase()) },
+            { label: 'Gender', value: (user?.gender || '—').replace(/^./, c => c.toUpperCase()) },
           ].map(s => (
             <div key={s.label} className="bg-white/15 rounded-xl p-2.5 text-center">
               <p className="text-blue-300 text-xs">{s.label}</p>
@@ -153,8 +152,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
             const Icon = tab.icon;
             return (
               <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-1.5 px-4 py-3.5 text-sm font-medium whitespace-nowrap transition-colors flex-shrink-0 border-b-2 -mb-px ${
-                  activeTab === tab.id
+                className={`flex items-center gap-1.5 px-4 py-3.5 text-sm font-medium whitespace-nowrap transition-colors flex-shrink-0 border-b-2 -mb-px ${activeTab === tab.id
                     ? 'text-blue-600 border-blue-600 bg-blue-50/40'
                     : 'text-gray-500 border-transparent hover:text-gray-800 hover:bg-gray-50'}`}>
                 <Icon size={15} />
@@ -179,10 +177,10 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
                   {/* Quick action cards */}
                   <div className="grid grid-cols-2 gap-3">
                     {[
-                      { icon: Shield,      label: 'ABHA Health ID',    desc: 'Manage your national health identity',  tab: 'abha',     color: 'blue',   bg: 'bg-blue-50',   iconColor: 'text-blue-600' },
-                      { icon: FileText,    label: 'Health Records',    desc: 'View ABHA-linked medical records',       tab: 'records',  color: 'green',  bg: 'bg-green-50',  iconColor: 'text-green-600' },
-                      { icon: Stethoscope, label: 'Consultations',     desc: 'Your appointment history',              tab: 'overview', color: 'purple', bg: 'bg-purple-50', iconColor: 'text-purple-600' },
-                      { icon: Award,       label: 'Health Score',      desc: 'Track your wellness metrics',           tab: 'overview', color: 'orange', bg: 'bg-orange-50', iconColor: 'text-orange-500' },
+                      { icon: Shield, label: 'ABHA Health ID', desc: 'Manage your national health identity', tab: 'abha', color: 'blue', bg: 'bg-blue-50', iconColor: 'text-blue-600' },
+                      { icon: FileText, label: 'Health Records', desc: 'View ABHA-linked medical records', tab: 'records', color: 'green', bg: 'bg-green-50', iconColor: 'text-green-600' },
+                      { icon: Stethoscope, label: 'Consultations', desc: 'Your appointment history', tab: 'overview', color: 'purple', bg: 'bg-purple-50', iconColor: 'text-purple-600' },
+                      { icon: Award, label: 'Health Score', desc: 'Track your wellness metrics', tab: 'overview', color: 'orange', bg: 'bg-orange-50', iconColor: 'text-orange-500' },
                     ].map(item => {
                       const Icon = item.icon;
                       return (
@@ -212,16 +210,15 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       {[
-                        { label: 'Name',     done: !!user?.name },
-                        { label: 'Mobile',   done: !!user?.phone },
+                        { label: 'Name', done: !!user?.name },
+                        { label: 'Mobile', done: !!user?.phone },
                         { label: 'Location', done: !!user?.location },
-                        { label: 'Age',      done: !!user?.age },
-                        { label: 'Gender',   done: !!user?.gender },
-                        { label: 'ABHA ID',  done: false },
+                        { label: 'Age', done: !!user?.age },
+                        { label: 'Gender', done: !!user?.gender },
+                        { label: 'ABHA ID', done: false },
                       ].map(item => (
                         <div key={item.label} className="flex items-center gap-1.5 text-xs">
-                          <div className={`w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 ${
-                            item.done ? 'bg-green-500' : 'bg-gray-200'}`}>
+                          <div className={`w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 ${item.done ? 'bg-green-500' : 'bg-gray-200'}`}>
                             {item.done && <CheckCircle size={10} className="text-white" />}
                           </div>
                           <span className={item.done ? 'text-gray-700' : 'text-gray-400'}>{item.label}</span>
@@ -237,9 +234,9 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
                     </h3>
                     <div className="space-y-2">
                       {[
-                        { icon: User,     label: 'Account created',          time: user?.created_at ? new Date(user.created_at).toLocaleDateString('en-IN') : '—', color: 'bg-blue-100 text-blue-600' },
-                        { icon: Shield,   label: 'ABHA not linked yet',       time: 'Set up now →', color: 'bg-yellow-100 text-yellow-600' },
-                        { icon: FileText, label: 'No records uploaded yet',   time: 'Upload →',     color: 'bg-green-100 text-green-600' },
+                        { icon: User, label: 'Account created', time: user?.created_at ? new Date(user.created_at).toLocaleDateString('en-IN') : '—', color: 'bg-blue-100 text-blue-600' },
+                        { icon: Shield, label: 'ABHA not linked yet', time: 'Set up now →', color: 'bg-yellow-100 text-yellow-600' },
+                        { icon: FileText, label: 'No records uploaded yet', time: 'Upload →', color: 'bg-green-100 text-green-600' },
                       ].map(item => {
                         const Icon = item.icon;
                         return (
@@ -302,10 +299,10 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {[
-                      { label: 'Full Name',  key: 'name',     type: 'text',   icon: User,     placeholder: 'Your full name' },
-                      { label: 'Mobile',     key: 'phone',    type: 'tel',    icon: Phone,    placeholder: '10-digit mobile' },
-                      { label: 'Location',   key: 'location', type: 'text',   icon: MapPin,   placeholder: 'City, State' },
-                      { label: 'Age',        key: 'age',      type: 'number', icon: Calendar, placeholder: 'Your age' },
+                      { label: 'Full Name', key: 'name', type: 'text', icon: User, placeholder: 'Your full name' },
+                      { label: 'Mobile', key: 'phone', type: 'tel', icon: Phone, placeholder: '10-digit mobile' },
+                      { label: 'Location', key: 'location', type: 'text', icon: MapPin, placeholder: 'City, State' },
+                      { label: 'Age', key: 'age', type: 'number', icon: Calendar, placeholder: 'Your age' },
                     ].map(field => {
                       const Icon = field.icon;
                       return (
@@ -424,10 +421,10 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
                   <h2 className="font-semibold text-gray-900">Security Settings</h2>
                   <div className="space-y-2.5">
                     {[
-                      { label: 'Password',        desc: 'Change your login password',       action: 'Change' },
-                      { label: 'Two-Factor Auth',  desc: 'Add extra security to your account', action: 'Enable' },
-                      { label: 'Active Sessions',  desc: 'Logged in on 1 device',            action: 'Manage' },
-                      { label: 'Privacy Settings', desc: 'Control your data sharing',        action: 'View' },
+                      { label: 'Password', desc: 'Change your login password', action: 'Change' },
+                      { label: 'Two-Factor Auth', desc: 'Add extra security to your account', action: 'Enable' },
+                      { label: 'Active Sessions', desc: 'Logged in on 1 device', action: 'Manage' },
+                      { label: 'Privacy Settings', desc: 'Control your data sharing', action: 'View' },
                     ].map(item => (
                       <div key={item.label} className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-100 hover:bg-gray-100 transition-colors">
                         <div>

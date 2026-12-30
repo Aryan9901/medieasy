@@ -65,41 +65,41 @@ interface AbhaConsent {
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────
-const API_BASE   = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 const STATIC_BASE = API_BASE.replace('/api', '');
 
 const RECORD_TYPES = [
-  { value: 'consultation',      label: 'Consultation',     icon: Stethoscope, color: 'blue' },
-  { value: 'lab_report',        label: 'Lab Report',       icon: FlaskConical,color: 'green' },
-  { value: 'prescription',      label: 'Prescription',     icon: Pill,        color: 'purple' },
-  { value: 'symptom_check',     label: 'Symptom Check',    icon: Activity,    color: 'orange' },
-  { value: 'vaccination',       label: 'Vaccination',      icon: Syringe,     color: 'teal' },
-  { value: 'imaging',           label: 'Imaging / Scan',   icon: FileImage,   color: 'pink' },
-  { value: 'discharge_summary', label: 'Discharge Summary',icon: FileText,    color: 'red' },
-  { value: 'other',             label: 'Other',            icon: FilePlus,    color: 'gray' },
+  { value: 'consultation', label: 'Consultation', icon: Stethoscope, color: 'blue' },
+  { value: 'lab_report', label: 'Lab Report', icon: FlaskConical, color: 'green' },
+  { value: 'prescription', label: 'Prescription', icon: Pill, color: 'purple' },
+  { value: 'symptom_check', label: 'Symptom Check', icon: Activity, color: 'orange' },
+  { value: 'vaccination', label: 'Vaccination', icon: Syringe, color: 'teal' },
+  { value: 'imaging', label: 'Imaging / Scan', icon: FileImage, color: 'pink' },
+  { value: 'discharge_summary', label: 'Discharge Summary', icon: FileText, color: 'red' },
+  { value: 'other', label: 'Other', icon: FilePlus, color: 'gray' },
 ];
 
 const FHIR_TYPE_LABELS: Record<string, string> = {
-  OPConsultation:      'Outpatient Consultation',
-  DiagnosticReport:    'Diagnostic / Lab Report',
-  Prescription:        'Prescription',
-  ImmunizationRecord:  'Immunisation Record',
-  DischargeSummary:    'Discharge Summary',
-  HealthDocumentRecord:'Health Document',
+  OPConsultation: 'Outpatient Consultation',
+  DiagnosticReport: 'Diagnostic / Lab Report',
+  Prescription: 'Prescription',
+  ImmunizationRecord: 'Immunisation Record',
+  DischargeSummary: 'Discharge Summary',
+  HealthDocumentRecord: 'Health Document',
 };
 
 const colorMap: Record<string, string> = {
-  blue:   'bg-blue-100 text-blue-700',   green:  'bg-green-100 text-green-700',
+  blue: 'bg-blue-100 text-blue-700', green: 'bg-green-100 text-green-700',
   purple: 'bg-purple-100 text-purple-700', orange: 'bg-orange-100 text-orange-700',
-  teal:   'bg-teal-100 text-teal-700',   pink:   'bg-pink-100 text-pink-700',
-  red:    'bg-red-100 text-red-700',     gray:   'bg-gray-100 text-gray-600',
+  teal: 'bg-teal-100 text-teal-700', pink: 'bg-pink-100 text-pink-700',
+  red: 'bg-red-100 text-red-700', gray: 'bg-gray-100 text-gray-600',
 };
 
 function typeCfg(type: string) {
   return RECORD_TYPES.find(t => t.value === type) || RECORD_TYPES[RECORD_TYPES.length - 1];
 }
 function severityColor(s?: string) {
-  if (s === 'high')   return 'text-red-600 bg-red-50';
+  if (s === 'high') return 'text-red-600 bg-red-50';
   if (s === 'medium') return 'text-yellow-600 bg-yellow-50';
   return 'text-green-600 bg-green-50';
 }
@@ -112,47 +112,47 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
   const { user } = useAuth();
 
   // ── Records state ────────────────────────────────────────────────────
-  const [records, setRecords]       = useState<HealthRecord[]>([]);
-  const [loading, setLoading]       = useState(false);
-  const [search, setSearch]         = useState('');
+  const [records, setRecords] = useState<HealthRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('');
-  const [total, setTotal]           = useState(0);
+  const [total, setTotal] = useState(0);
 
   // ── Upload modal ─────────────────────────────────────────────────────
   const [showUpload, setShowUpload] = useState(false);
-  const [uploading, setUploading]   = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [uploadForm, setUploadForm] = useState({ type: 'consultation', title: '', description: '', data: '' });
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // ── View / AI extract modal ───────────────────────────────────────────
-  const [viewRecord, setViewRecord]   = useState<HealthRecord | null>(null);
-  const [extracting, setExtracting]   = useState(false);
-  const [extraction, setExtraction]   = useState<ExtractedInfo | null>(null);
+  const [viewRecord, setViewRecord] = useState<HealthRecord | null>(null);
+  const [extracting, setExtracting] = useState(false);
+  const [extraction, setExtraction] = useState<ExtractedInfo | null>(null);
 
   // ── Edit / Delete ────────────────────────────────────────────────────
-  const [editRecord, setEditRecord]   = useState<HealthRecord | null>(null);
-  const [editForm, setEditForm]       = useState({ title: '', description: '' });
-  const [saving, setSaving]           = useState(false);
-  const [deleteId, setDeleteId]       = useState<string | null>(null);
-  const [deleting, setDeleting]       = useState(false);
+  const [editRecord, setEditRecord] = useState<HealthRecord | null>(null);
+  const [editForm, setEditForm] = useState({ title: '', description: '' });
+  const [saving, setSaving] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // ── Toast ─────────────────────────────────────────────────────────────
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
   // ── ABHA state ───────────────────────────────────────────────────────
-  const [abhaProfile, setAbhaProfile]   = useState<AbhaProfile | null>(null);
+  const [abhaProfile, setAbhaProfile] = useState<AbhaProfile | null>(null);
   const [abhaConsents, setAbhaConsents] = useState<AbhaConsent[]>([]);
-  const [abhaRecords, setAbhaRecords]   = useState<unknown[]>([]);
-  const [abhaLoading, setAbhaLoading]   = useState(false);
+  const [abhaRecords, setAbhaRecords] = useState<unknown[]>([]);
+  const [abhaLoading, setAbhaLoading] = useState(false);
 
   // ABHA setup wizard
   const [showAbhaSetup, setShowAbhaSetup] = useState(false);
-  const [abhaStep, setAbhaStep]           = useState<'choose' | 'create_mobile' | 'create_otp' | 'create_details' | 'link' | 'done'>('choose');
-  const [otpTxnId, setOtpTxnId]          = useState('');
-  const [abhaWorking, setAbhaWorking]     = useState(false);
-  const [createForm, setCreateForm]       = useState({ mobile: '', otp: '', name: user?.name || '', gender: '', dob: '', state: '', district: '' });
-  const [linkForm, setLinkForm]           = useState({ abhaNumber: '', abhaAddress: '', name: '', mobile: '' });
+  const [abhaStep, setAbhaStep] = useState<'choose' | 'create_mobile' | 'create_otp' | 'create_details' | 'link' | 'done'>('choose');
+  const [otpTxnId, setOtpTxnId] = useState('');
+  const [abhaWorking, setAbhaWorking] = useState(false);
+  const [createForm, setCreateForm] = useState({ mobile: '', otp: '', name: user?.name || '', gender: '', dob: '', state: '', district: '' });
+  const [linkForm, setLinkForm] = useState({ abhaNumber: '', abhaAddress: '', name: '', mobile: '' });
 
   // ── Load ABHA data ────────────────────────────────────────────────────
   const loadAbha = useCallback(async () => {
@@ -324,8 +324,7 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
         <AnimatePresence>
           {toast && (
             <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}
-              className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${
-                toast.type === 'success' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>
+              className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${toast.type === 'success' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>
               {toast.type === 'success' ? <CheckCircle size={15} /> : <AlertCircle size={15} />}
               {toast.msg}
             </motion.div>
@@ -411,10 +410,9 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
                 <div className="space-y-2">
                   {abhaConsents.map(c => (
                     <div key={c.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl text-xs">
-                      <span className={`font-semibold px-2 py-0.5 rounded-full ${
-                        c.status === 'GRANTED' ? 'bg-green-100 text-green-700' :
-                        c.status === 'DENIED'  ? 'bg-red-100 text-red-700' :
-                        'bg-yellow-100 text-yellow-700'}`}>
+                      <span className={`font-semibold px-2 py-0.5 rounded-full ${c.status === 'GRANTED' ? 'bg-green-100 text-green-700' :
+                          c.status === 'DENIED' ? 'bg-red-100 text-red-700' :
+                            'bg-yellow-100 text-yellow-700'}`}>
                         {c.status}
                       </span>
                       <span className="text-gray-400">{c.date_range_from} → {c.date_range_to}</span>
@@ -436,15 +434,14 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
   }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6">{/* Container provided by App.tsx */}
 
       {/* Toast */}
       <AnimatePresence>
         {toast && (
           <motion.div
             initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}
-            className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${
-              toast.type === 'success' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}
+            className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${toast.type === 'success' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}
           >
             {toast.type === 'success' ? <CheckCircle size={15} /> : <AlertCircle size={15} />}
             {toast.msg}
@@ -709,7 +706,7 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
         ) : (
           <div className="space-y-3">
             {records.map(record => {
-              const cfg  = typeCfg(record.type);
+              const cfg = typeCfg(record.type);
               const Icon = cfg.icon;
               return (
                 <motion.div key={record.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
@@ -790,8 +787,7 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
                 const Icon = t.icon;
                 return (
                   <button key={t.value} onClick={() => setUploadForm({ ...uploadForm, type: t.value })}
-                    className={`flex flex-col items-center gap-1 p-2 rounded-lg border text-xs font-medium transition-all ${
-                      uploadForm.type === t.value ? `${colorMap[t.color]} border-current` : 'border-gray-200 text-gray-500 hover:border-gray-300'}`}>
+                    className={`flex flex-col items-center gap-1 p-2 rounded-lg border text-xs font-medium transition-all ${uploadForm.type === t.value ? `${colorMap[t.color]} border-current` : 'border-gray-200 text-gray-500 hover:border-gray-300'}`}>
                     <Icon size={17} />{t.label}
                   </button>
                 );
@@ -1229,10 +1225,9 @@ const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) =
                 ) : abhaConsents.map(c => (
                   <div key={c.id} className="bg-gray-50 rounded-lg p-3 flex items-center justify-between">
                     <div>
-                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                        c.status === 'GRANTED' ? 'bg-green-100 text-green-700' :
-                        c.status === 'DENIED'  ? 'bg-red-100 text-red-700' :
-                        'bg-yellow-100 text-yellow-700'}`}>
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${c.status === 'GRANTED' ? 'bg-green-100 text-green-700' :
+                          c.status === 'DENIED' ? 'bg-red-100 text-red-700' :
+                            'bg-yellow-100 text-yellow-700'}`}>
                         {c.status === 'GRANTED' ? '✓ Granted' : c.status === 'DENIED' ? '✗ Denied' : '⏳ Pending'}
                       </span>
                       {c.status === 'REQUESTED' && (

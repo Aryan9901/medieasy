@@ -1,3 +1,29 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer components {
+  /* Consistent container for all main content screens */
+  .container-wrapper {
+    @apply w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8;
+  }
+
+  /* Narrower container for profile/settings pages */
+  .container-narrow {
+    @apply w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6;
+  }
+
+  /* Full-width container for dashboards with internal cards */
+  .container-full {
+    @apply w-full px-4 sm:px-6 lg:px-8 py-6 lg:py-8;
+  }
+
+  /* Hide scrollbar but keep functionality */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+}

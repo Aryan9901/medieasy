@@ -23,8 +23,8 @@ const AppContent: React.FC = () => {
 
   // When user logs in, default tab depends on role
   React.useEffect(() => {
-    if (user?.role === 'doctor')   setActiveTab('dashboard');
-    if (user?.role === 'manager')  setActiveTab('dashboard');
+    if (user?.role === 'doctor') setActiveTab('dashboard');
+    if (user?.role === 'manager') setActiveTab('dashboard');
     if (user?.role === 'customer') setActiveTab('home');
   }, [user?.role]);
 
@@ -32,21 +32,21 @@ const AppContent: React.FC = () => {
     if (!user) return <LandingPage />;
 
     switch (activeTab) {
-      case 'home':         return <Dashboard onNavigate={setActiveTab} />;
+      case 'home': return <Dashboard onNavigate={setActiveTab} />;
       case 'dashboard':
         switch (user.role) {
-          case 'doctor':  return <DoctorDashboard />;
+          case 'doctor': return <DoctorDashboard />;
           case 'manager': return <ManagerDashboard />;
-          default:        return <CustomerDashboard onNavigate={setActiveTab} />;
+          default: return <CustomerDashboard onNavigate={setActiveTab} />;
         }
       case 'appointments': return <CustomerDashboard defaultTab="appointments" onNavigate={setActiveTab} />;
-      case 'symptoms':     return <SymptomAnalysisApp />;
-      case 'doctors':      return <DoctorList />;
-      case 'emergency':    return <EmergencyServices />;
-      case 'records':      return <HealthRecords />;
-      case 'profile':      return <ProfilePage onNavigate={setActiveTab} />;
-      case 'abha':         return <ProfilePage defaultTab="abha" onNavigate={setActiveTab} />;
-      default:             return <Dashboard onNavigate={setActiveTab} />;
+      case 'symptoms': return <SymptomAnalysisApp />;
+      case 'doctors': return <DoctorList />;
+      case 'emergency': return <EmergencyServices />;
+      case 'records': return <HealthRecords />;
+      case 'profile': return <ProfilePage onNavigate={setActiveTab} />;
+      case 'abha': return <ProfilePage defaultTab="abha" onNavigate={setActiveTab} />;
+      default: return <Dashboard onNavigate={setActiveTab} />;
     }
   };
 
@@ -55,10 +55,10 @@ const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 flex flex-col">
       <Header onMenuClick={() => setSidebarOpen(true)} onNavigate={setActiveTab} />
 
-      <div className="flex">
+      <div className="flex flex-1 overflow-hidden">
         <Sidebar
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
@@ -66,8 +66,10 @@ const AppContent: React.FC = () => {
           onTabChange={(tab) => { setActiveTab(tab); setSidebarOpen(false); }}
         />
 
-        <main className="flex-1 min-w-0 overflow-auto">
-          {renderContent()}
+        <main className="flex-1 overflow-y-auto bg-gray-50">
+          <div className="container-wrapper">
+            {renderContent()}
+          </div>
         </main>
       </div>
 
