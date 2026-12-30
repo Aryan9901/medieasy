@@ -123,14 +123,17 @@ process.on('SIGINT', () => {
   process.exit(0);
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-  console.log(`📊 Health check: http://localhost:${PORT}/health`);
-  console.log(`🔐 Auth API: http://localhost:${PORT}/api/auth`);
-  console.log(`📅 Appointments API: http://localhost:${PORT}/api/appointments`);
-  console.log(`👨‍⚕️ Doctors API: http://localhost:${PORT}/api/doctors`);
-  console.log(`📋 Health Records API: http://localhost:${PORT}/api/health-records`);
-  console.log(`🏥 ABHA API: http://localhost:${PORT}/api/abha`);
-});
+// Only start server if not in test mode (tests import app without starting)
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    console.log(`🚀 Server running on port ${PORT}`);
+    console.log(`📊 Health check: http://localhost:${PORT}/health`);
+    console.log(`🔐 Auth API: http://localhost:${PORT}/api/auth`);
+    console.log(`📅 Appointments API: http://localhost:${PORT}/api/appointments`);
+    console.log(`👨‍⚕️ Doctors API: http://localhost:${PORT}/api/doctors`);
+    console.log(`📋 Health Records API: http://localhost:${PORT}/api/health-records`);
+    console.log(`🏥 ABHA API: http://localhost:${PORT}/api/abha`);
+  });
+}
 
 module.exports = app;
