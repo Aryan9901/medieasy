@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const path = require('path');
 require('dotenv').config();
 
 const db = require('./config/database');
@@ -9,12 +10,16 @@ const authRoutes = require('./routes/auth');
 const appointmentsRoutes = require('./routes/appointments');
 const doctorsRoutes = require('./routes/doctors');
 const diagnosisRoute = require('./routes/diagnosis');
+const healthRecordsRoutes = require('./routes/health-records');
+const abhaRoutes = require('./routes/abha');
 
 const app = express();
 const PORT = process.env.PORT || 5001;
 
 // Security middleware
-app.use(helmet());
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' }, // allow serving uploaded files
+}));
 
 // CORS configuration
 // In development, allow any localhost port (Vite may pick 5173, 5174, etc.)
@@ -67,11 +72,16 @@ app.get('/health', async (req, res) => {
   }
 });
 
+// Serve uploaded files (health record attachments)
+app.use('/uploads', express.static(path.join(__dirname, '../../uploads')));
+
 // API routes
 app.use('/api/auth', authRoutes);
 app.use('/api/appointments', appointmentsRoutes);
 app.use('/api/doctors', doctorsRoutes);
 app.use('/api', diagnosisRoute);
+app.use('/api/health-records', healthRecordsRoutes);
+app.use('/api/abha', abhaRoutes);
 
 // 404 handler
 app.use('*', (req, res) => {
@@ -119,6 +129,8 @@ app.listen(PORT, () => {
   console.log(`🔐 Auth API: http://localhost:${PORT}/api/auth`);
   console.log(`📅 Appointments API: http://localhost:${PORT}/api/appointments`);
   console.log(`👨‍⚕️ Doctors API: http://localhost:${PORT}/api/doctors`);
+  console.log(`📋 Health Records API: http://localhost:${PORT}/api/health-records`);
+  console.log(`🏥 ABHA API: http://localhost:${PORT}/api/abha`);
 });
 
 module.exports = app;

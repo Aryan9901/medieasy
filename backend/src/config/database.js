@@ -2,8 +2,8 @@ const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 require('dotenv').config();
 
-// Create database file path
-const dbPath = path.join(__dirname, '../../database.sqlite');
+// Create database file path — use DB_PATH env var if set (for tests)
+const dbPath = process.env.DB_PATH || path.join(__dirname, '../../database.sqlite');
 
 // Create database connection
 const db = new sqlite3.Database(dbPath, (err) => {
