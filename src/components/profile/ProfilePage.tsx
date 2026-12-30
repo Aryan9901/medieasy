@@ -81,7 +81,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
   ];
 
   return (
-    <div className="space-y-5 max-w-4xl mx-auto">{/* Narrower for profile pages */}
+    <div className="space-y-6">{/* Removed max-w, container provides consistent width */}
 
       {/* Toast */}
       <AnimatePresence>
@@ -94,68 +94,71 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
       </AnimatePresence>
 
       {/* ── Profile Hero ─────────────────────────────────────────────── */}
-      <div className="bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 rounded-2xl p-6 text-white relative overflow-hidden">
+      <div className="bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 rounded-3xl p-8 text-white relative overflow-hidden shadow-xl">
         {/* Decorative circles */}
-        <div className="absolute -top-12 -right-12 w-40 h-40 rounded-full bg-white/10" />
-        <div className="absolute -bottom-8 -left-8 w-28 h-28 rounded-full bg-white/10" />
+        <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-white/10 blur-3xl" />
+        <div className="absolute -bottom-10 -left-10 w-36 h-36 rounded-full bg-white/10 blur-2xl" />
 
-        <div className="relative flex items-start gap-4">
+        <div className="relative flex items-start gap-5">
           {/* Avatar */}
-          <div className="w-20 h-20 rounded-2xl bg-white/20 backdrop-blur border-2 border-white/30 flex items-center justify-center text-2xl font-bold flex-shrink-0">
+          <div className="w-24 h-24 rounded-3xl bg-white/20 backdrop-blur-sm border-2 border-white/40 flex items-center justify-center text-3xl font-bold flex-shrink-0 shadow-lg">
             {initials}
           </div>
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start justify-between gap-3 mb-2">
               <div>
-                <h1 className="text-xl font-bold leading-tight">{user?.name}</h1>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize mt-1 inline-block ${roleColor}`}>
+                <h1 className="text-2xl font-bold leading-tight mb-1">{user?.name}</h1>
+                <span className={`text-xs px-2.5 py-1 rounded-full font-semibold capitalize inline-block ${roleColor}`}>
                   {user?.role}
                 </span>
               </div>
               <button onClick={() => setActiveTab('abha')}
-                className="bg-white/15 hover:bg-white/25 rounded-xl p-2 transition-colors flex-shrink-0"
+                className="bg-white/20 hover:bg-white/30 rounded-2xl p-3 transition-all flex-shrink-0 backdrop-blur-sm border border-white/30"
                 title="ABHA">
-                <BadgeCheck size={20} />
+                <BadgeCheck size={22} />
               </button>
             </div>
-            <p className="text-blue-200 text-sm mt-1 truncate">{user?.email}</p>
-            <div className="flex flex-wrap gap-3 mt-2 text-xs text-blue-200">
-              {user?.phone && <span className="flex items-center gap-1"><Phone size={11} />{user.phone}</span>}
-              {user?.location && <span className="flex items-center gap-1"><MapPin size={11} />{user.location}</span>}
-              {user?.age && <span className="flex items-center gap-1"><Calendar size={11} />{user.age} yrs</span>}
+            <p className="text-blue-100 text-sm mt-2 truncate flex items-center gap-2">
+              <Mail size={14} className="flex-shrink-0" />
+              {user?.email}
+            </p>
+            <div className="flex flex-wrap gap-4 mt-3 text-sm text-blue-100">
+              {user?.phone && <span className="flex items-center gap-1.5"><Phone size={13} />{user.phone}</span>}
+              {user?.location && <span className="flex items-center gap-1.5"><MapPin size={13} />{user.location}</span>}
+              {user?.age && <span className="flex items-center gap-1.5"><Calendar size={13} />{user.age} yrs</span>}
             </div>
           </div>
         </div>
 
         {/* Stats row */}
-        <div className="relative mt-5 grid grid-cols-3 gap-2">
+        <div className="relative mt-6 grid grid-cols-3 gap-3">
           {[
             { label: 'Role', value: (user?.role || '').replace(/^./, c => c.toUpperCase()) },
             { label: 'Language', value: user?.language === 'hi' ? 'हिंदी' : 'English' },
             { label: 'Gender', value: (user?.gender || '—').replace(/^./, c => c.toUpperCase()) },
           ].map(s => (
-            <div key={s.label} className="bg-white/15 rounded-xl p-2.5 text-center">
-              <p className="text-blue-300 text-xs">{s.label}</p>
-              <p className="font-semibold text-sm mt-0.5">{s.value}</p>
+            <div key={s.label} className="bg-white/15 backdrop-blur-sm rounded-2xl p-3 text-center border border-white/20">
+              <p className="text-blue-200 text-xs font-medium">{s.label}</p>
+              <p className="font-bold text-base mt-1">{s.value}</p>
             </div>
           ))}
         </div>
       </div>
 
       {/* ── Tabs ──────────────────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden">
 
         {/* Tab bar */}
-        <div className="flex overflow-x-auto border-b border-gray-100 scrollbar-hide">
+        <div className="flex overflow-x-auto border-b border-gray-100 scrollbar-hide bg-gray-50/50">
           {tabs.map(tab => {
             const Icon = tab.icon;
             return (
               <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-1.5 px-4 py-3.5 text-sm font-medium whitespace-nowrap transition-colors flex-shrink-0 border-b-2 -mb-px ${activeTab === tab.id
-                    ? 'text-blue-600 border-blue-600 bg-blue-50/40'
-                    : 'text-gray-500 border-transparent hover:text-gray-800 hover:bg-gray-50'}`}>
-                <Icon size={15} />
+                className={`flex items-center gap-2 px-5 py-4 text-sm font-semibold whitespace-nowrap transition-all flex-shrink-0 border-b-3 -mb-px ${activeTab === tab.id
+                  ? 'text-blue-600 border-blue-600 bg-white'
+                  : 'text-gray-500 border-transparent hover:text-gray-800 hover:bg-white/50'}`}>
+                <Icon size={16} />
                 {tab.label}
               </button>
             );
@@ -163,7 +166,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
         </div>
 
         {/* Tab content */}
-        <div className="p-5">
+        <div className="p-6 lg:p-8">
           <AnimatePresence mode="wait">
             <motion.div key={activeTab}
               initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
@@ -278,9 +281,9 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
 
               {/* ── Personal Info ── */}
               {activeTab === 'personal' && (
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-semibold text-gray-900">Personal Information</h2>
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="font-bold text-lg text-gray-900">Personal Information</h2>
                     {!editing ? (
                       <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
                         <Edit3 size={14} className="mr-1.5" /> Edit
@@ -297,7 +300,7 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                     {[
                       { label: 'Full Name', key: 'name', type: 'text', icon: User, placeholder: 'Your full name' },
                       { label: 'Mobile', key: 'phone', type: 'tel', icon: Phone, placeholder: '10-digit mobile' },
@@ -307,21 +310,21 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
                       const Icon = field.icon;
                       return (
                         <div key={field.key}>
-                          <label className="block text-xs font-medium text-gray-500 mb-1.5">{field.label}</label>
+                          <label className="block text-sm font-semibold text-gray-700 mb-2">{field.label}</label>
                           {editing ? (
                             <div className="relative">
-                              <Icon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                              <Icon size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
                               <input type={field.type}
                                 value={form[field.key as keyof typeof form]}
                                 onChange={e => setForm({ ...form, [field.key]: e.target.value })}
                                 placeholder={field.placeholder}
-                                className="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                className="w-full pl-11 pr-4 py-3 text-sm border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all" />
                             </div>
                           ) : (
-                            <div className="flex items-center gap-2.5 py-2.5 px-3 bg-gray-50 rounded-xl border border-gray-100">
-                              <Icon size={14} className="text-gray-400 flex-shrink-0" />
-                              <span className="text-sm text-gray-800">
-                                {form[field.key as keyof typeof form] || <span className="text-gray-400 italic text-xs">Not set</span>}
+                            <div className="flex items-center gap-3 py-3 px-4 bg-gray-50 rounded-xl border border-gray-100">
+                              <Icon size={16} className="text-gray-400 flex-shrink-0" />
+                              <span className="text-sm text-gray-800 font-medium">
+                                {form[field.key as keyof typeof form] || <span className="text-gray-400 italic font-normal">Not set</span>}
                               </span>
                             </div>
                           )}
@@ -379,17 +382,17 @@ const ProfilePage: React.FC<ProfilePageProps> = ({ defaultTab = 'overview', onNa
 
                   {/* Quick nav to ABHA */}
                   <button onClick={() => setActiveTab('abha')}
-                    className="w-full flex items-center justify-between p-3.5 bg-blue-50 hover:bg-blue-100 rounded-xl border border-blue-200 transition-colors">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center">
-                        <Shield size={18} className="text-white" />
+                    className="w-full flex items-center justify-between p-5 bg-gradient-to-r from-blue-50 to-indigo-50 hover:from-blue-100 hover:to-indigo-100 rounded-2xl border-2 border-blue-200 transition-all group shadow-sm hover:shadow-md">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg">
+                        <Shield size={22} className="text-white" />
                       </div>
                       <div className="text-left">
-                        <p className="font-semibold text-sm text-gray-900">Setup ABHA Health ID</p>
-                        <p className="text-xs text-gray-500">India's national health identity — link or create</p>
+                        <p className="font-bold text-base text-gray-900">Setup ABHA Health ID</p>
+                        <p className="text-sm text-gray-500 mt-0.5">India's national health identity — link or create</p>
                       </div>
                     </div>
-                    <ChevronRight size={18} className="text-blue-400" />
+                    <ChevronRight size={20} className="text-blue-500 group-hover:translate-x-1 transition-transform" />
                   </button>
                 </div>
               )}
