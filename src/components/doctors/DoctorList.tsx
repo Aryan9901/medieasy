@@ -74,7 +74,10 @@ const DoctorList: React.FC = () => {
         response.data) as { meeting_link?: string };
       toast.success(`Appointment booked with ${doctor.name}!`);
       if (apt?.meeting_link) {
-        window.open(buildDirectJitsiUrl(apt.meeting_link), "_blank", "noopener,noreferrer");
+        const opened = window.open(buildDirectJitsiUrl(apt.meeting_link), "_blank", "noopener,noreferrer");
+        if (!opened) {
+          toast("Popup blocked — open the call from Appointments.", { icon: "📹" });
+        }
       }
       setBookingDoctorId(null);
       setScheduledAt("");

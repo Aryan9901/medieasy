@@ -3,23 +3,50 @@ const router = express.Router();
 const { authenticateToken } = require("../middleware/auth");
 const db = require("../config/database");
 
+const JITSI_BASE_URL = (process.env.JITSI_BASE_URL || "https://meet.ffmuc.net").replace(/\/+$/, "");
+
 /**
- * Generate unique 5-character meeting ID
+ * Generate unique 10-character meeting ID (avoids ambiguous chars 0/O/1/I)
  */
 function generateMeetingId() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let result = "";
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 10; i++) {
     result += chars.charAt(Math.floor(Math.random() * chars.length));
   }
   return result;
 }
 
 /**
- * Create Jitsi meeting link
+ * Create a clean, anonymous-friendly Jitsi meeting link (no deprecated hash flags)
  */
 function createJitsiLink(meetingId) {
-  return `https://meet.jit.si/${meetingId}#config.prejoinPageEnabled=false&config.requireDisplayName=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false`;
+  const cleanRoom = String(meetingId || "").trim().replace(/[^a-zA-Z0-9-_]/g, "");
+  const roomName = cleanRoom.startsWith("medieasy-") ? cleanRoom : `medieasy-${cleanRoom}`;
+  return `${JITSI_BASE_URL}/${roomName}`;
+}
+
+/**
+ * Normalize legacy meet.jit.si links or deprecated #config.prejoinPageEnabled=false hashes
+ * so existing appointments in SQLite open reliably without moderator/blank-screen issues.
+ */
+function normalizeMeetingLink(link) {
+  if (!link) return link;
+  const withoutHash = String(link).split("#")[0].trim();
+  const legacyMatch = withoutHash.match(/^https?:\/\/meet\.jit\.si\/([a-zA-Z0-9-_]+)$/i);
+  if (legacyMatch && !process.env.JITSI_BASE_URL) {
+    return createJitsiLink(legacyMatch[1]);
+  }
+  return withoutHash;
+}
+
+function formatAppointment(apt) {
+  if (!apt) return apt;
+  return {
+    ...apt,
+    symptoms: safeParseArray(apt.symptoms),
+    meeting_link: normalizeMeetingLink(apt.meeting_link),
+  };
 }
 
 function safeParseArray(value) {
@@ -106,10 +133,7 @@ router.post("/", authenticateToken, async (req, res) => {
     );
 
     // Prepare response data
-    const responseData = {
-      ...appointment,
-      symptoms: safeParseArray(appointment.symptoms),
-    };
+    const responseData = formatAppointment(appointment);
 
     res.status(201).json({
       message: "Appointment scheduled successfully",
@@ -161,11 +185,8 @@ router.get("/", authenticateToken, async (req, res) => {
 
     const appointments = await db.all(query, params);
 
-    // Parse JSON fields
-    const userAppointments = appointments.map((apt) => ({
-      ...apt,
-      symptoms: safeParseArray(apt.symptoms),
-    }));
+    // Parse JSON fields and normalize legacy Jitsi links
+    const userAppointments = appointments.map(formatAppointment);
 
     res.json({
       data: userAppointments,
@@ -214,11 +235,8 @@ router.get("/:id", authenticateToken, async (req, res) => {
       });
     }
 
-    // Parse JSON fields
-    const responseData = {
-      ...appointment,
-      symptoms: safeParseArray(appointment.symptoms),
-    };
+    // Parse JSON fields and normalize legacy Jitsi link
+    const responseData = formatAppointment(appointment);
 
     res.json({
       data: responseData,
@@ -339,10 +357,7 @@ router.patch("/:id", authenticateToken, async (req, res) => {
 
     res.json({
       message: "Appointment updated successfully",
-      data: {
-        ...updatedAppointment,
-        symptoms: safeParseArray(updatedAppointment.symptoms),
-      },
+      data: formatAppointment(updatedAppointment),
     });
   } catch (error) {
     console.error("Error updating appointment:", error);

@@ -1,3 +1,7 @@
+const DEFAULT_JITSI_BASE = (
+  import.meta.env.VITE_JITSI_BASE_URL || 'https://meet.ffmuc.net'
+).replace(/\/+$/, '');
+
 /**
  * Generates a unique 5-character alphanumeric ID for meeting links
  * Uses uppercase letters and numbers (excluding similar looking characters like 0/O, 1/I)
@@ -12,19 +16,27 @@ export function generateMeetingId(): string {
 }
 
 /**
- * Creates a Jitsi meeting link with the given meeting ID
+ * Creates a clean Jitsi meeting link using an anonymous-friendly instance
+ * (no deprecated #config.prejoinPageEnabled=false hash flags).
  */
 export function createJitsiLink(meetingId: string): string {
-  return `https://meet.jit.si/${meetingId}`;
+  const cleanRoom = String(meetingId || '').trim().replace(/[^a-zA-Z0-9-_]/g, '');
+  const roomName = cleanRoom.startsWith('medieasy-') ? cleanRoom : `medieasy-${cleanRoom}`;
+  return `${DEFAULT_JITSI_BASE}/${roomName}`;
 }
 
 /**
- * Ensures a Jitsi meeting URL has direct-join config without duplicating hash params
+ * Ensures a Jitsi meeting URL is clean and works without moderator-login gates
+ * or deprecated hash fragments that cause blank screens.
  */
 export function buildDirectJitsiUrl(baseUrl: string): string {
   if (!baseUrl) return '';
-  if (baseUrl.includes('#')) return baseUrl;
-  return `${baseUrl}#config.prejoinPageEnabled=false&config.requireDisplayName=false&config.startWithAudioMuted=false&config.startWithVideoMuted=false`;
+  const withoutHash = baseUrl.split('#')[0].trim();
+  const legacyMatch = withoutHash.match(/^https?:\/\/meet\.jit\.si\/([a-zA-Z0-9-_]+)$/i);
+  if (legacyMatch && !import.meta.env.VITE_JITSI_BASE_URL) {
+    return createJitsiLink(legacyMatch[1]);
+  }
+  return withoutHash;
 }
 
 /**

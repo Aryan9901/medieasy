@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { formatDate, formatTime, generateMeetingId, createJitsiLink } from '../lib/utils';
+import { formatDate, formatTime, generateMeetingId, createJitsiLink, buildDirectJitsiUrl } from '../lib/utils';
 
 describe('formatDate', () => {
   it('formats a valid ISO date string', () => {
@@ -41,14 +41,26 @@ describe('generateMeetingId', () => {
 });
 
 describe('createJitsiLink', () => {
-  it('creates a valid Jitsi URL', () => {
+  it('creates a clean Jitsi URL with medieasy room prefix', () => {
     const link = createJitsiLink('ABC12');
-    expect(link).toContain('meet.jit.si');
-    expect(link).toContain('ABC12');
+    expect(link).toBe('https://meet.ffmuc.net/medieasy-ABC12');
+    expect(link).not.toContain('#');
   });
 
   it('URL starts with https', () => {
     const link = createJitsiLink('XYZ99');
     expect(link.startsWith('https://')).toBe(true);
+  });
+});
+
+describe('buildDirectJitsiUrl', () => {
+  it('rewrites legacy meet.jit.si links and strips deprecated hash flags', () => {
+    const legacy = 'https://meet.jit.si/MEURD#config.prejoinPageEnabled=false';
+    expect(buildDirectJitsiUrl(legacy)).toBe('https://meet.ffmuc.net/medieasy-MEURD');
+  });
+
+  it('strips hash flags from existing ffmuc links', () => {
+    expect(buildDirectJitsiUrl('https://meet.ffmuc.net/medieasy-ABC12#config.prejoinPageEnabled=false'))
+      .toBe('https://meet.ffmuc.net/medieasy-ABC12');
   });
 });

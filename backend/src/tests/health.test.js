@@ -330,7 +330,7 @@ describe('Doctor CRUD & Appointments API', () => {
         symptoms: ['fever', 'cough'],
       });
     expect(res.status).toBe(201);
-    expect(res.body.data.meeting_link).toBeTruthy();
+    expect(res.body.data.meeting_link).toMatch(/^https:\/\/meet\.ffmuc\.net\/medieasy-[A-Z0-9]{10}$/);
     expect(res.body.data.symptoms).toEqual(['fever', 'cough']);
     appointmentId = res.body.data.id;
   });
