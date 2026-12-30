@@ -108,7 +108,7 @@ function fileURL(att: string) {
 }
 
 // ─── Component ────────────────────────────────────────────────────────────
-const HealthRecords: React.FC = () => {
+const HealthRecords: React.FC<{ abhaOnly?: boolean }> = ({ abhaOnly = false }) => {
   const { user } = useAuth();
 
   // ── Records state ────────────────────────────────────────────────────
@@ -316,6 +316,125 @@ const HealthRecords: React.FC = () => {
   };
 
   // ── Render ────────────────────────────────────────────────────────────
+  // abhaOnly mode — used by ProfilePage Records tab
+  if (abhaOnly) {
+    return (
+      <div className="space-y-5">
+        {/* Toast */}
+        <AnimatePresence>
+          {toast && (
+            <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}
+              className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${
+                toast.type === 'success' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}>
+              {toast.type === 'success' ? <CheckCircle size={15} /> : <AlertCircle size={15} />}
+              {toast.msg}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* ABHA card compact */}
+        {abhaProfile ? (
+          <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-xl p-4 text-white">
+            <div className="flex items-center gap-3">
+              <BadgeCheck size={20} className="text-green-300" />
+              <div>
+                <p className="font-bold text-sm">{abhaProfile.abhaAddress}</p>
+                {abhaProfile.abhaNumber && <p className="text-blue-200 text-xs font-mono">{abhaProfile.abhaNumber}</p>}
+              </div>
+              <button onClick={loadAbha} className="ml-auto p-1.5 bg-white/10 rounded-lg hover:bg-white/20">
+                <RefreshCw size={14} className={abhaLoading ? 'animate-spin' : ''} />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="bg-blue-50 rounded-xl p-4 text-center border border-blue-200">
+            <Shield size={28} className="mx-auto text-blue-400 mb-2" />
+            <p className="text-sm text-gray-600 font-medium">No ABHA linked</p>
+            <p className="text-xs text-gray-400 mt-1">Go to Profile → ABHA ID to set up</p>
+          </div>
+        )}
+
+        {/* ABHA Records */}
+        {abhaProfile && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold text-sm text-gray-800 flex items-center gap-2">
+                <Sparkles size={15} className="text-indigo-500" />
+                Records ({abhaRecords.length})
+              </h3>
+              <button onClick={loadAbha} className="p-1.5 hover:bg-gray-100 rounded-lg">
+                <RefreshCw size={14} className={abhaLoading ? 'animate-spin text-blue-500' : 'text-gray-400'} />
+              </button>
+            </div>
+
+            {abhaLoading ? (
+              <div className="flex items-center justify-center py-8"><Loader2 size={20} className="animate-spin text-blue-500" /></div>
+            ) : abhaRecords.length === 0 ? (
+              <div className="bg-gray-50 rounded-xl p-5 text-center">
+                {abhaConsents.some(c => c.status === 'GRANTED') ? (
+                  <p className="text-sm text-gray-500">No records received yet.</p>
+                ) : (
+                  <>
+                    <Clock size={24} className="mx-auto text-yellow-400 mb-2" />
+                    <p className="text-sm text-gray-600">Consent pending — auto-approving…</p>
+                    <Button size="sm" variant="ghost" className="mt-2" onClick={loadAbha}>
+                      <RefreshCw size={12} className="mr-1" /> Refresh
+                    </Button>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {(abhaRecords as Record<string, unknown>[]).map(rec => (
+                  <div key={rec.id as string} className="bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-sm font-semibold text-indigo-700">
+                        {FHIR_TYPE_LABELS[rec.record_type as string] || String(rec.record_type)}
+                      </span>
+                      <span className={`text-xs px-2 py-0.5 rounded-full ${rec.status === 'simulated' ? 'bg-yellow-50 text-yellow-600' : 'bg-green-50 text-green-600'}`}>
+                        {rec.status as string}
+                      </span>
+                    </div>
+                    {rec.hip_id && <p className="text-xs text-gray-400">HIP: {String(rec.hip_id)}</p>}
+                    <p className="text-xs text-gray-400 mt-1">
+                      {new Date(rec.received_at as string).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Consents */}
+            {abhaConsents.length > 0 && (
+              <div className="mt-4">
+                <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Consents</h4>
+                <div className="space-y-2">
+                  {abhaConsents.map(c => (
+                    <div key={c.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl text-xs">
+                      <span className={`font-semibold px-2 py-0.5 rounded-full ${
+                        c.status === 'GRANTED' ? 'bg-green-100 text-green-700' :
+                        c.status === 'DENIED'  ? 'bg-red-100 text-red-700' :
+                        'bg-yellow-100 text-yellow-700'}`}>
+                        {c.status}
+                      </span>
+                      <span className="text-gray-400">{c.date_range_from} → {c.date_range_to}</span>
+                      {c.status === 'GRANTED' && (
+                        <Button size="sm" variant="ghost" className="text-xs py-0.5 h-auto"
+                          onClick={() => handleFetchConsent(c.id)}>
+                          <RefreshCw size={11} className="mr-1" /> Sync
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
 

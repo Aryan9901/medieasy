@@ -12,8 +12,10 @@ import Dashboard from './components/home/Dashboard';
 import SymptomChecker from './components/symptoms/SymptomChecker';
 import DoctorList from './components/doctors/DoctorList';
 import EmergencyServices from './components/emergency/EmergencyServices';
-import './lib/i18n';
 import SymptomAnalysisApp from './components/symptoms/SymptomAnalysisApp';
+import ProfilePage from './components/profile/ProfilePage';
+import HealthRecords from './components/health/HealthRecords';
+import './lib/i18n';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, loading } = useAuth();
@@ -64,27 +66,11 @@ const AppContent: React.FC = () => {
       case 'emergency':
         return <EmergencyServices />;
       case 'records':
-        return (
-          <div className="max-w-4xl mx-auto text-center py-20">
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">
-              Health Records
-            </h1>
-            <p className="text-gray-600">
-              View your consultation history and health records here.
-            </p>
-          </div>
-        );
+        return <HealthRecords />;
       case 'profile':
-        return (
-          <div className="max-w-4xl mx-auto text-center py-20">
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">
-              Profile Settings
-            </h1>
-            <p className="text-gray-600">
-              Manage your profile and preferences here.
-            </p>
-          </div>
-        );
+        return <ProfilePage />;
+      case 'abha':
+        return <ProfilePage defaultTab="abha" />;
       default:
         return <Dashboard onNavigate={setActiveTab} />;
     }
@@ -96,7 +82,7 @@ const AppContent: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header onMenuClick={() => setSidebarOpen(true)} />
+      <Header onMenuClick={() => setSidebarOpen(true)} onNavigate={setActiveTab} />
       
       <div className="flex">
         <Sidebar
